@@ -1,9 +1,10 @@
-// spotify.hpp  --  Spotify (desktop app or web player) as a music source on Custom.
+// spotify.hpp  --  Spotify and KittyTune Desktop as music sources on Custom.
 //
-// Spotify plays its own audio; the mod controls it through Windows' media controls (the same
-// ones the keyboard media keys and the volume pop-up use) and sets the player's volume through
-// Windows' per-app volume mixer. No Spotify account access, API key or Premium is involved.
+// Each player outputs its own audio; the mod controls it through Windows' media controls (SMTC)
+// and sets the player's volume through Windows' per-app volume mixer.
 #pragma once
+
+#include "smtc_logic.hpp"
 
 #include <string>
 
@@ -12,8 +13,9 @@ namespace fm {
 using LogFn = void (*)(const char* fmt, ...);
 
 struct SpotifyConfig {
-    std::string player = "auto";   // auto | app | browser
+    std::string player = "auto";   // auto | app | browser (Spotify)
     bool launch = true;            // start the Spotify app if no player is open
+    bool kittytune_launch = true;  // start KittyTune if it is not running
 };
 
 struct SpotifyState {
@@ -22,12 +24,14 @@ struct SpotifyState {
     std::string title, artist;
     double pos_s = 0, len_s = 0;
     unsigned song_id = 0;          // changes with every new song
+    SmtcTarget state_target = SmtcTarget::None;
 };
 
 void spotify_start(LogFn log, const SpotifyConfig& cfg);
 void spotify_stop();
 
-// Called by the engine while Spotify is Custom's source.
+// Called by the engine while Spotify or KittyTune is Custom's source.
+void spotify_set_target(SmtcTarget target);
 void spotify_set_active(bool active);     // false = not the source (paused, volume restored)
 void spotify_set_playing(bool playing);   // pause / resume with the game, radio, car
 void spotify_next();

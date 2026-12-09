@@ -35,6 +35,9 @@ jobs:
       - name: Build
         run: cmake --build build/mod --config Release --parallel 4
 
+      - name: Test
+        run: ctest --test-dir build/mod -C Release --output-on-failure
+
       - name: Package
         shell: pwsh
         run: |
@@ -83,3 +86,17 @@ jobs:
           git add gta6-custom-radio.asi
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "test build from ${GITHUB_SHA}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" test-build
+
+  linux-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build/test
+
+      - name: Build
+        run: cmake --build build/test --parallel
+
+      - name: Test
+        run: ctest --test-dir build/test --output-on-failure

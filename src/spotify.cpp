@@ -1,7 +1,11 @@
-// spotify.cpp  --  Spotify through Windows' media controls (SMTC) and the per-app volume mixer.
+// spotify.cpp  --  Spotify and KittyTune through Windows' media controls (SMTC) and the per-app volume mixer.
 #include "spotify.hpp"
 
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
+#include <winreg.h>
 #include <audiopolicy.h>
 #include <mmdeviceapi.h>
 #include <psapi.h>
@@ -12,18 +16,18 @@
 #include <winrt/Windows.Media.Control.h>
 
 #include <algorithm>
-#include <vector>
+#include <atomic>
+#include <chrono>
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
-#include <string>
-#include <atomic>
-#include <cmath>
-#include <cwctype>
 #include <deque>
 #include <functional>
 #include <mutex>
+#include <string>
 #include <thread>
+#include <vector>
 
 namespace fm {
 namespace {
@@ -39,6 +43,7 @@ std::mutex g_mu;
 SpotifyState g_state;
 std::deque<std::function<void(GlobalSystemMediaTransportControlsSession&)>> g_cmds;
 std::atomic<bool> g_active{false}, g_want_play{false};
+std::atomic<int> g_target{static_cast<int>(SmtcTarget::None)};
 std::atomic<float> g_volume{1.0f};
 std::atomic<int> g_seek_ms{0};
 
@@ -53,38 +58,92 @@ std::string narrow(const std::wstring& w)
     return s;
 }
 
-std::wstring lower(std::wstring s)
+bool is_regular_file(const std::wstring& path)
 {
-    for (auto& c : s) c = (wchar_t)towlower(c);
-    return s;
+    if (path.empty()) return false;
+    const DWORD attrs = GetFileAttributesW(path.c_str());
+    return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }
 
-bool is_spotify_app(const std::wstring& aumid) { return lower(aumid).find(L"spotify") != std::wstring::npos; }
-
-bool is_browser(const std::wstring& aumid)
+std::wstring read_env_var(const wchar_t* name)
 {
-    const std::wstring a = lower(aumid);
-    for (const wchar_t* b : {L"chrome", L"msedge", L"firefox", L"opera", L"brave", L"vivaldi", L"308046b0af4a39cb"})
-        if (a.find(b) != std::wstring::npos) return true;
-    return false;
+    const DWORD need = GetEnvironmentVariableW(name, nullptr, 0);
+    if (need == 0) return {};
+    std::wstring val(need, L'\0');
+    const DWORD got = GetEnvironmentVariableW(name, val.data(), need);
+    if (got == 0 || got >= need) return {};
+    val.resize(got);
+    return val;
 }
 
-// The player's process names in the Windows volume mixer.
-std::vector<std::wstring> mixer_names(const std::wstring& aumid)
+std::wstring read_kittytune_protocol_command()
 {
-    const std::wstring a = lower(aumid);
-    if (is_spotify_app(a)) return {L"spotify.exe"};
-    if (a.find(L"msedge") != std::wstring::npos) return {L"msedge.exe"};
-    if (a.find(L"firefox") != std::wstring::npos || a.find(L"308046b0af4a39cb") != std::wstring::npos) return {L"firefox.exe"};
-    if (a.find(L"opera") != std::wstring::npos) return {L"opera.exe"};
-    if (a.find(L"brave") != std::wstring::npos) return {L"brave.exe"};
-    if (a.find(L"vivaldi") != std::wstring::npos) return {L"vivaldi.exe"};
-    return {L"chrome.exe"};
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Classes\\kittytune\\shell\\open\\command", 0, KEY_QUERY_VALUE,
+                      &key) != ERROR_SUCCESS) {
+        return {};
+    }
+    DWORD type = 0;
+    DWORD bytes = 0;
+    LSTATUS st = RegQueryValueExW(key, nullptr, nullptr, &type, nullptr, &bytes);
+    if (st != ERROR_SUCCESS || (type != REG_SZ && type != REG_EXPAND_SZ) || bytes < sizeof(wchar_t)) {
+        RegCloseKey(key);
+        return {};
+    }
+    std::wstring buf(bytes / sizeof(wchar_t) + 1, L'\0');
+    st = RegQueryValueExW(key, nullptr, nullptr, &type, reinterpret_cast<LPBYTE>(buf.data()), &bytes);
+    RegCloseKey(key);
+    if (st != ERROR_SUCCESS) return {};
+    const size_t nul = buf.find(L'\0');
+    if (nul != std::wstring::npos) buf.resize(nul);
+    if (type == REG_EXPAND_SZ && !buf.empty()) {
+        const DWORD exp_need = ExpandEnvironmentStringsW(buf.c_str(), nullptr, 0);
+        if (exp_need > 0) {
+            std::wstring expanded(exp_need, L'\0');
+            const DWORD exp_got = ExpandEnvironmentStringsW(buf.c_str(), expanded.data(), exp_need);
+            if (exp_got > 0 && exp_got <= exp_need) {
+                const size_t enul = expanded.find(L'\0');
+                if (enul != std::wstring::npos) expanded.resize(enul);
+                buf = std::move(expanded);
+            }
+        }
+    }
+    return buf;
+}
+
+void launch_kittytune()
+{
+    LaunchEnv env;
+    env.registry_open_cmd = read_kittytune_protocol_command();
+    const std::wstring proto_exe = extract_exe_from_shell_command(env.registry_open_cmd);
+    if (!proto_exe.empty() && is_regular_file(proto_exe)) {
+        const INT_PTR rc = reinterpret_cast<INT_PTR>(
+            ShellExecuteW(nullptr, L"open", L"kittytune://", nullptr, nullptr, SW_SHOWMINNOACTIVE));
+        if (rc > 32) {
+            L("kittytune: starting KittyTune via kittytune://");
+            return;
+        }
+    }
+
+    env.local_app_data = read_env_var(L"LOCALAPPDATA");
+    env.program_files = read_env_var(L"ProgramFiles");
+    for (const std::wstring& path : kittytune_exe_candidates(env)) {
+        if (!is_regular_file(path)) continue;
+        const INT_PTR rc = reinterpret_cast<INT_PTR>(
+            ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWMINNOACTIVE));
+        if (rc > 32) {
+            L("kittytune: starting %s", narrow(path).c_str());
+            return;
+        }
+    }
+
+    L("kittytune: KittyTune not found (checked kittytune:// and standard install paths)");
 }
 
 // Sets (or, with restore, puts back) the volume of the player's audio sessions.
 void set_mixer_volume(const std::vector<std::wstring>& names, float v)
 {
+    if (names.empty()) return;
     IMMDeviceEnumerator* en = nullptr;
     if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
                                 reinterpret_cast<void**>(&en))))
@@ -110,9 +169,10 @@ void set_mixer_volume(const std::vector<std::wstring>& names, float v)
                             QueryFullProcessImageNameW(h, 0, path, &n);
                             CloseHandle(h);
                         }
-                        std::wstring exe = lower(path);
-                        exe = exe.substr(exe.find_last_of(L'\\') + 1);
-                        if (std::find(names.begin(), names.end(), exe) != names.end()) {
+                        std::wstring exe = smtc_lower(path);
+                        const size_t slash = exe.find_last_of(L'\\');
+                        if (slash != std::wstring::npos) exe = exe.substr(slash + 1);
+                        if (!exe.empty() && std::find(names.begin(), names.end(), exe) != names.end()) {
                             ISimpleAudioVolume* vol = nullptr;
                             if (SUCCEEDED(ctl->QueryInterface(__uuidof(ISimpleAudioVolume), reinterpret_cast<void**>(&vol)))) {
                                 vol->SetMasterVolume(std::clamp(v, 0.0f, 1.0f), nullptr);
@@ -132,18 +192,22 @@ void set_mixer_volume(const std::vector<std::wstring>& names, float v)
     en->Release();
 }
 
-// Picks the player session: the Spotify app first (unless player=browser), then a browser.
-GlobalSystemMediaTransportControlsSession pick(GlobalSystemMediaTransportControlsSessionManager const& mgr)
+// Picks the SMTC session for the requested target using pure-C++ resolution rules.
+GlobalSystemMediaTransportControlsSession pick(GlobalSystemMediaTransportControlsSessionManager const& mgr,
+                                               SmtcTarget target)
 {
-    GlobalSystemMediaTransportControlsSession app{nullptr}, browser{nullptr};
+    if (target == SmtcTarget::None) return GlobalSystemMediaTransportControlsSession{nullptr};
+    std::vector<GlobalSystemMediaTransportControlsSession> sessions;
+    std::vector<std::wstring> aumids;
     for (auto const& s : mgr.GetSessions()) {
-        const std::wstring id{s.SourceAppUserModelId()};
-        if (!app && is_spotify_app(id)) app = s;
-        else if (!browser && is_browser(id)) browser = s;
+        sessions.push_back(s);
+        aumids.push_back(std::wstring{s.SourceAppUserModelId()});
     }
-    if (g_cfg.player == "app") return app;
-    if (g_cfg.player == "browser") return browser;
-    return app ? app : browser;
+    const int idx = pick_smtc_session_index(target, g_cfg.player, aumids);
+    if (idx < 0 || idx >= static_cast<int>(sessions.size())) {
+        return GlobalSystemMediaTransportControlsSession{nullptr};
+    }
+    return sessions[static_cast<size_t>(idx)];
 }
 
 bool start_helper();
@@ -193,90 +257,144 @@ void run()
     if (!mgr) {
         // The game runner blocks them here: run the controller in a small helper process instead.
         if (!g_in_helper && start_helper()) return;
-        L("spotify: Windows media controls aren't available, so Spotify can't be controlled");
+        L("spotify: Windows media controls aren't available, so Spotify/KittyTune can't be controlled");
         return;
     }
-    std::wstring last_key, last_aumid;
+    std::wstring last_key, last_aumid, prev_aumid;
     unsigned song_id = 0;
-    bool was_active = false, launched = false, logged_none = false;
+    bool launched_spotify = false, launched_kittytune = false, logged_none = false;
     float applied_vol = -1.f;
     int last_play = -1;
     ULONGLONG next_poll = 0;
+    SmtcTarget prev_target = SmtcTarget::None;
+    GlobalSystemMediaTransportControlsSession prev_session{nullptr};
 
     while (!g_quit) {
         Sleep(50);
         const bool active = g_active.load();
+        const SmtcTarget cur_target = active ? static_cast<SmtcTarget>(g_target.load()) : SmtcTarget::None;
+
+        if (cur_target != prev_target) {
+            if (prev_session) {
+                try { prev_session.TryPauseAsync().get(); } catch (...) {}
+                if (!prev_aumid.empty()) set_mixer_volume(mixer_names(prev_aumid), 1.0f);
+            }
+            prev_session = nullptr;
+            prev_aumid.clear();
+            last_aumid.clear();
+            last_key.clear();
+            applied_vol = -1.f;
+            last_play = -1;
+            logged_none = false;
+            next_poll = 0;
+            {
+                std::lock_guard<std::mutex> lk(g_mu);
+                g_state = SpotifyState{};
+                g_state.state_target = cur_target;
+                g_cmds.clear();
+            }
+            g_seek_ms.store(0);
+            prev_target = cur_target;
+        }
+
+        if (cur_target == SmtcTarget::None) continue;
+
         GlobalSystemMediaTransportControlsSession s{nullptr};
-        try { s = pick(mgr); } catch (...) {}
+        try { s = pick(mgr, cur_target); } catch (...) {}
 
         if (!s) {
-            if (active && !logged_none) {
-                logged_none = true;
-                L("spotify: no Spotify player is open (start the Spotify app, or play something in the web player)");
+            if (prev_session) {
+                if (!prev_aumid.empty()) set_mixer_volume(mixer_names(prev_aumid), 1.0f);
+                prev_session = nullptr;
+                prev_aumid.clear();
+                last_aumid.clear();
+                applied_vol = -1.f;
+                last_play = -1;
             }
-            if (active && g_cfg.launch && !launched && g_cfg.player != "browser") {
-                launched = true;
-                ShellExecuteW(nullptr, L"open", L"spotify:", nullptr, nullptr, SW_SHOWMINNOACTIVE);
-                L("spotify: starting the Spotify app");
+            if (!logged_none) {
+                logged_none = true;
+                if (cur_target == SmtcTarget::KittyTune) {
+                    L("kittytune: KittyTune is not running or has no active media session");
+                } else {
+                    L("spotify: no Spotify player is open (start the Spotify app, or play something in the web player)");
+                }
+            }
+            if (cur_target == SmtcTarget::KittyTune) {
+                if (g_cfg.kittytune_launch && !launched_kittytune) {
+                    launched_kittytune = true;
+                    launch_kittytune();
+                }
+            } else if (cur_target == SmtcTarget::Spotify) {
+                if (g_cfg.launch && !launched_spotify && g_cfg.player != "browser") {
+                    launched_spotify = true;
+                    ShellExecuteW(nullptr, L"open", L"spotify:", nullptr, nullptr, SW_SHOWMINNOACTIVE);
+                    L("spotify: starting the Spotify app");
+                }
             }
             std::lock_guard<std::mutex> lk(g_mu);
-            g_state.found = false;
+            g_state = SpotifyState{};
+            g_state.state_target = cur_target;
             g_cmds.clear();
             continue;
         }
         logged_none = false;
         const std::wstring aumid{s.SourceAppUserModelId()};
         if (aumid != last_aumid) {
+            if (prev_session && !prev_aumid.empty() && prev_aumid != aumid) {
+                try { prev_session.TryPauseAsync().get(); } catch (...) {}
+                set_mixer_volume(mixer_names(prev_aumid), 1.0f);
+            }
             last_aumid = aumid;
-            L("spotify: using the player '%s'", narrow(aumid).c_str());
+            L("%s: using the player '%s'",
+              cur_target == SmtcTarget::KittyTune ? "kittytune" : "spotify",
+              narrow(aumid).c_str());
             applied_vol = -1.f;
+            last_play = -1;
+            next_poll = 0;
         }
+        prev_session = s;
+        prev_aumid = aumid;
         const auto names = mixer_names(aumid);
 
         try {
-            // Becoming / leaving the source: leaving pauses it and gives the player its full volume back.
-            if (active != was_active) {
-                was_active = active;
-                if (!active) {
-                    s.TryPauseAsync().get();
-                    set_mixer_volume(names, 1.0f);
-                    applied_vol = -1.f;
-                    last_play = -1;
+            // Commands from the game (next, previous, shuffle).
+            std::deque<std::function<void(GlobalSystemMediaTransportControlsSession&)>> cmds;
+            {
+                std::lock_guard<std::mutex> lk(g_mu);
+                cmds.swap(g_cmds);
+            }
+            for (auto& c : cmds) c(s);
+            // Play / pause with the game, the car and the radio.
+            const int want = g_want_play ? 1 : 0;
+            if (want != last_play) {
+                last_play = want;
+                if (want) s.TryPlayAsync().get(); else s.TryPauseAsync().get();
+            }
+            // Scrubbing.
+            if (const int ms = g_seek_ms.exchange(0)) {
+                const auto tl = s.GetTimelineProperties();
+                const auto pb = s.GetPlaybackInfo();
+                if (tl) {
+                    auto pos = tl.Position();
+                    if (pb && pb.PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing &&
+                        tl.LastUpdatedTime().time_since_epoch().count() > 0) {
+                        pos += winrt::clock::now() - tl.LastUpdatedTime();
+                    }
+                    auto target = pos + std::chrono::milliseconds(ms);
+                    if (target < tl.StartTime()) target = tl.StartTime();
+                    if (tl.EndTime() > tl.StartTime() && target >= tl.EndTime()) {
+                        s.TrySkipNextAsync().get();
+                    } else if (!s.TryChangePlaybackPositionAsync(target.count()).get()) {
+                        L("%s: this player doesn't allow scrubbing",
+                          cur_target == SmtcTarget::KittyTune ? "kittytune" : "spotify");
+                    }
                 }
             }
-            if (active) {
-                // Commands from the game (next, previous, shuffle).
-                std::deque<std::function<void(GlobalSystemMediaTransportControlsSession&)>> cmds;
-                {
-                    std::lock_guard<std::mutex> lk(g_mu);
-                    cmds.swap(g_cmds);
-                }
-                for (auto& c : cmds) c(s);
-                // Play / pause with the game, the car and the radio.
-                const int want = g_want_play ? 1 : 0;
-                if (want != last_play) {
-                    last_play = want;
-                    if (want) s.TryPlayAsync().get(); else s.TryPauseAsync().get();
-                }
-                // Scrubbing.
-                if (const int ms = g_seek_ms.exchange(0)) {
-                    const auto tl = s.GetTimelineProperties();
-                    const auto pb = s.GetPlaybackInfo();
-                    auto pos = tl.Position();
-                    if (pb.PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing)
-                        pos += winrt::clock::now() - tl.LastUpdatedTime();
-                    auto target = pos + std::chrono::milliseconds(ms);
-                    if (target.count() < 0) target = {};
-                    if (target >= tl.EndTime()) s.TrySkipNextAsync().get();
-                    else if (!s.TryChangePlaybackPositionAsync(target.count()).get())
-                        L("spotify: this player doesn't allow scrubbing");
-                }
-                // Volume (Custom's volume and the distance fade when you're out of the car).
-                const float v = g_volume.load();
-                if (std::fabs(v - applied_vol) > 0.004f) {
-                    applied_vol = v;
-                    set_mixer_volume(names, v);
-                }
+            // Volume (Custom's volume and the distance fade when you're out of the car).
+            const float v = g_volume.load();
+            if (std::fabs(v - applied_vol) > 0.004f) {
+                applied_vol = v;
+                set_mixer_volume(names, v);
             }
 
             // Song info and progress for the wheel (a few times a second).
@@ -285,28 +403,35 @@ void run()
                 const auto props = s.TryGetMediaPropertiesAsync().get();
                 const auto tl = s.GetTimelineProperties();
                 const auto pb = s.GetPlaybackInfo();
-                const bool playing = pb.PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
-                auto pos = tl.Position();
-                if (playing) pos += winrt::clock::now() - tl.LastUpdatedTime();
-                const std::wstring title{props.Title()}, artist{props.Artist()};
+                const bool playing = pb && pb.PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+                auto pos = tl ? tl.Position() : winrt::Windows::Foundation::TimeSpan{};
+                if (tl && playing && tl.LastUpdatedTime().time_since_epoch().count() > 0) {
+                    pos += winrt::clock::now() - tl.LastUpdatedTime();
+                }
+                const std::wstring title = props ? std::wstring{props.Title()} : std::wstring{};
+                const std::wstring artist = props ? std::wstring{props.Artist()} : std::wstring{};
                 if (title + L"\n" + artist != last_key) { last_key = title + L"\n" + artist; ++song_id; }
+                const double len_s = tl ? std::max(0.0, std::chrono::duration<double>(tl.EndTime() - tl.StartTime()).count()) : 0.0;
+                double pos_s = tl ? std::max(0.0, std::chrono::duration<double>(pos - tl.StartTime()).count()) : 0.0;
+                if (len_s > 0.0) pos_s = std::min(pos_s, len_s);
                 std::lock_guard<std::mutex> lk(g_mu);
                 g_state.found = true;
                 g_state.playing = playing;
+                g_state.state_target = cur_target;
                 g_state.title = narrow(title);
                 g_state.artist = narrow(artist);
-                g_state.len_s = std::chrono::duration<double>(tl.EndTime() - tl.StartTime()).count();
-                g_state.pos_s = std::clamp(std::chrono::duration<double>(pos - tl.StartTime()).count(), 0.0, g_state.len_s);
+                g_state.len_s = len_s;
+                g_state.pos_s = pos_s;
                 g_state.song_id = song_id;
             }
         } catch (...) {
             // The player closed or is busy; try again next round.
         }
     }
-    try {
-        if (was_active)
-            if (auto s = pick(mgr)) set_mixer_volume(mixer_names(std::wstring{s.SourceAppUserModelId()}), 1.0f);
-    } catch (...) {}
+    if (prev_session) {
+        try { prev_session.TryPauseAsync().get(); } catch (...) {}
+        if (!prev_aumid.empty()) set_mixer_volume(mixer_names(prev_aumid), 1.0f);
+    }
 }
 
 void queue(std::function<void(GlobalSystemMediaTransportControlsSession&)> f)
@@ -319,12 +444,13 @@ void queue(std::function<void(GlobalSystemMediaTransportControlsSession&)> f)
 // Shared memory: the game writes the wishes and commands, the helper writes the player state.
 enum : LONG { kCmdNext = 1, kCmdPrev = 2, kCmdShuffleOn = 3, kCmdShuffleOff = 4 };
 struct Shared {
-    volatile LONG active, want_play, seek_ms;
+    volatile LONG active, target, want_play, seek_ms;
     volatile float volume;
     volatile LONG cmd_w, cmd_r;
     LONG cmds[16];
     volatile LONG state_seq;          // odd while the helper writes the state
     LONG found, playing;
+    volatile LONG state_target;
     unsigned song_id;
     double pos_s, len_s;
     char title[256], artist[256];
@@ -344,9 +470,22 @@ bool map_shared(DWORD pid, bool create)
     g_map = create ? CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(Shared), shm_name(pid).c_str())
                    : OpenFileMappingW(FILE_MAP_ALL_ACCESS, FALSE, shm_name(pid).c_str());
     if (!g_map) return false;
-    g_shm = static_cast<Shared*>(MapViewOfFile(g_map, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(Shared)));
-    if (g_shm && create) { memset(g_shm, 0, sizeof(Shared)); g_shm->volume = 1.0f; }
-    return g_shm != nullptr;
+    Shared* shm = static_cast<Shared*>(MapViewOfFile(g_map, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(Shared)));
+    if (!shm) {
+        CloseHandle(g_map);
+        g_map = nullptr;
+        return false;
+    }
+    if (create) {
+        memset(shm, 0, sizeof(Shared));
+        shm->target = static_cast<LONG>(g_target.load());
+        shm->volume = g_volume.load();
+        shm->want_play = g_want_play.load() ? 1 : 0;
+        shm->active = g_active.load() ? 1 : 0;
+        MemoryBarrier();
+    }
+    g_shm = shm;
+    return true;
 }
 
 bool start_helper()
@@ -358,18 +497,30 @@ bool start_helper()
     wchar_t path[MAX_PATH * 2] = {}, sys[MAX_PATH] = {};
     GetModuleFileNameW(self, path, MAX_PATH * 2);
     GetSystemDirectoryW(sys, MAX_PATH);
+    std::string player_clean = g_cfg.player;
+    player_clean.erase(std::remove_if(player_clean.begin(), player_clean.end(),
+                                      [](unsigned char ch) { return ch <= ' '; }),
+                       player_clean.end());
+    const std::wstring player_arg = player_clean.empty()
+        ? L"auto"
+        : std::wstring(player_clean.begin(), player_clean.end());
     std::wstring cmd = L"\"" + std::wstring(sys) + L"\\rundll32.exe\" \"" + path + L"\",SpotifyHelper " +
-                       std::to_wstring(GetCurrentProcessId()) + L" " + std::wstring(g_cfg.player.begin(), g_cfg.player.end()) +
-                       L" " + (g_cfg.launch ? L"1" : L"0");
+                       std::to_wstring(GetCurrentProcessId()) + L" " + player_arg +
+                       L" " + (g_cfg.launch ? L"1" : L"0") +
+                       L" " + (g_cfg.kittytune_launch ? L"1" : L"0");
     STARTUPINFOW si{sizeof si};
     PROCESS_INFORMATION pi{};
     if (!CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
         L("spotify: could not start the helper (%lu)", GetLastError());
+        Shared* shm = g_shm;
+        g_shm = nullptr;
+        if (shm) UnmapViewOfFile(shm);
+        if (g_map) { CloseHandle(g_map); g_map = nullptr; }
         return false;
     }
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
-    L("spotify: controlling Spotify through a helper process");
+    L("spotify: controlling SMTC players through a helper process");
     // Pump: pass the helper's log lines on to radio.log.
     g_pump = std::thread([] {
         while (!g_quit) {
@@ -412,10 +563,24 @@ void spotify_start(LogFn log, const SpotifyConfig& cfg)
 
 void spotify_stop()
 {
-    if (g_shm) { g_shm->active = 0; Sleep(150); }   // the helper pauses Spotify and restores its volume
+    g_active.store(false);
+    g_target.store(static_cast<int>(SmtcTarget::None));
+    if (g_shm) {
+        InterlockedExchange(&g_shm->target, 0);
+        InterlockedExchange(&g_shm->active, 0);
+        Sleep(150);   // the helper pauses active player and restores its volume
+    }
     g_quit = true;
     if (g_pump.joinable()) g_pump.join();
     if (g_thread.joinable()) g_thread.join();
+    if (g_shm) {
+        UnmapViewOfFile(g_shm);
+        g_shm = nullptr;
+    }
+    if (g_map) {
+        CloseHandle(g_map);
+        g_map = nullptr;
+    }
 }
 
 namespace {
@@ -427,8 +592,22 @@ void push_cmd(LONG c)
 }
 } // namespace
 
-void spotify_set_active(bool a) { if (g_shm) g_shm->active = a; else g_active = a; }
-void spotify_set_playing(bool p) { if (g_shm) g_shm->want_play = p; else g_want_play = p; }
+void spotify_set_target(SmtcTarget target)
+{
+    const LONG val = static_cast<LONG>(target);
+    g_target.store(static_cast<int>(target));
+    if (g_shm) InterlockedExchange(&g_shm->target, val);
+}
+void spotify_set_active(bool a)
+{
+    g_active.store(a);
+    if (g_shm) InterlockedExchange(&g_shm->active, a ? 1 : 0);
+}
+void spotify_set_playing(bool p)
+{
+    g_want_play.store(p);
+    if (g_shm) InterlockedExchange(&g_shm->want_play, p ? 1 : 0);
+}
 void spotify_next() { if (g_shm) push_cmd(kCmdNext); else queue([](auto& s) { s.TrySkipNextAsync().get(); }); }
 void spotify_prev() { if (g_shm) push_cmd(kCmdPrev); else queue([](auto& s) { s.TrySkipPreviousAsync().get(); }); }
 void spotify_seek_by(int ms) { if (g_shm) InterlockedExchangeAdd(&g_shm->seek_ms, ms); else g_seek_ms += ms; }
@@ -437,56 +616,81 @@ void spotify_set_shuffle(bool on)
     if (g_shm) push_cmd(on ? kCmdShuffleOn : kCmdShuffleOff);
     else queue([on](auto& s) { s.TryChangeShuffleActiveAsync(on).get(); });
 }
-void spotify_set_volume(float v) { if (g_shm) g_shm->volume = v; else g_volume = v; }
+void spotify_set_volume(float v)
+{
+    g_volume.store(v);
+    if (g_shm) g_shm->volume = v;
+}
 
 SpotifyState spotify_state()
 {
+    const int want_target = g_target.load();
+    if (!g_active.load() || want_target == static_cast<int>(SmtcTarget::None)) {
+        return SpotifyState{};
+    }
     if (g_shm) {
         SpotifyState st;
+        bool ok = false;
         for (int tries = 0; tries < 4; ++tries) {
             const LONG a = g_shm->state_seq;
             if (a & 1) { Sleep(0); continue; }
+            std::atomic_thread_fence(std::memory_order_acquire);
             st.found = g_shm->found != 0;
             st.playing = g_shm->playing != 0;
+            st.state_target = static_cast<SmtcTarget>(g_shm->state_target);
             st.song_id = g_shm->song_id;
             st.pos_s = g_shm->pos_s;
             st.len_s = g_shm->len_s;
             st.title.assign(g_shm->title, strnlen(g_shm->title, 255));
             st.artist.assign(g_shm->artist, strnlen(g_shm->artist, 255));
-            if (g_shm->state_seq == a) break;
+            std::atomic_thread_fence(std::memory_order_acquire);
+            if (g_shm->state_seq == a) { ok = true; break; }
+        }
+        if (!ok || static_cast<int>(st.state_target) != want_target) {
+            return SpotifyState{};
         }
         return st;
     }
     std::lock_guard<std::mutex> lk(g_mu);
+    if (static_cast<int>(g_state.state_target) != want_target) {
+        return SpotifyState{};
+    }
     return g_state;
 }
 
 } // namespace fm
 
-// Entry point of the helper process: rundll32 "<plugin>.asi",SpotifyHelper <game pid>.
+// Entry point of the helper process: rundll32 "<plugin>.asi",SpotifyHelper <game pid> <player> <spotify_launch> <kittytune_launch>.
 // It runs the same controller and mirrors everything through the shared memory; it ends with the game.
 extern "C" __declspec(dllexport) void CALLBACK SpotifyHelperW(HWND, HINSTANCE, LPWSTR args, int)
 {
     using namespace fm;
     const DWORD pid = wcstoul(args, nullptr, 10);
     HANDLE game = OpenProcess(SYNCHRONIZE, FALSE, pid);
-    if (!game || !map_shared(pid, false)) return;
+    if (!game || !map_shared(pid, false)) {
+        if (game) CloseHandle(game);
+        return;
+    }
     g_in_helper = true;
     g_log = &helper_log;
-    // Arguments: <game pid> <player: auto|app|browser> <launch: 0|1>
+    // Arguments: <game pid> <player: auto|app|browser> <spotify_launch: 0|1> <kittytune_launch: 0|1>
     wchar_t player[16] = L"auto";
     int launch = 1;
-    swscanf(args, L"%*lu %15ls %d", player, &launch);
+    int kt_launch = 1;
+    swscanf(args, L"%*lu %15ls %d %d", player, &launch, &kt_launch);
     g_cfg.player = narrow(player);
     g_cfg.launch = launch != 0;
+    g_cfg.kittytune_launch = kt_launch != 0;
     g_quit = false;
     std::thread worker(run);
     LONG cmd_r = 0;
     while (WaitForSingleObject(game, 30) == WAIT_TIMEOUT) {
         g_shm->helper_ms = GetTickCount64();
-        g_active = g_shm->active != 0;
-        g_want_play = g_shm->want_play != 0;
-        g_volume = g_shm->volume;
+        const LONG tgt = g_shm->target;
+        g_target.store(static_cast<int>(tgt));
+        g_active.store(g_shm->active != 0);
+        g_want_play.store(g_shm->want_play != 0);
+        g_volume.store(g_shm->volume);
         if (const LONG ms = InterlockedExchange(&g_shm->seek_ms, 0)) g_seek_ms += ms;
         while (cmd_r < g_shm->cmd_w) {
             const LONG c = g_shm->cmds[cmd_r % 16];
@@ -504,8 +708,9 @@ extern "C" __declspec(dllexport) void CALLBACK SpotifyHelperW(HWND, HINSTANCE, L
             st = g_state;
         }
         InterlockedIncrement(&g_shm->state_seq);
-        g_shm->found = st.found;
-        g_shm->playing = st.playing;
+        g_shm->found = st.found ? 1 : 0;
+        g_shm->playing = st.playing ? 1 : 0;
+        g_shm->state_target = static_cast<LONG>(st.state_target);
         g_shm->song_id = st.song_id;
         g_shm->pos_s = st.pos_s;
         g_shm->len_s = st.len_s;
@@ -515,10 +720,19 @@ extern "C" __declspec(dllexport) void CALLBACK SpotifyHelperW(HWND, HINSTANCE, L
         g_shm->artist[255] = 0;
         InterlockedIncrement(&g_shm->state_seq);
     }
-    g_active = false;   // pause Spotify and give it its volume back on the way out
+    g_target.store(static_cast<int>(SmtcTarget::None));
+    g_active.store(false);   // pause active player and give it its volume back on the way out
     Sleep(400);
     g_quit = true;
     worker.join();
+    if (g_shm) {
+        UnmapViewOfFile(g_shm);
+        g_shm = nullptr;
+    }
+    if (g_map) {
+        CloseHandle(g_map);
+        g_map = nullptr;
+    }
     CloseHandle(game);
 }
 

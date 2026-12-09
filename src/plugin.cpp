@@ -17,6 +17,7 @@
 //   music\        your own mp3 / flac / wav / ogg files (sub-folders scanned)
 //   radio.log     this plugin's log (also mirrored into vise.log)
 
+#include "config.hpp"
 #include "radio_engine.hpp"
 #include "wheel_probe.hpp"
 #include "wheel_inject.hpp"
@@ -82,239 +83,6 @@ void flush_log_to_host()
 }
 
 // ---- config ------------------------------------------------------------------------------
-struct Config {
-    bool radio_off_mode = false;     // mode=radio_off
-    bool wheel_mode = true;          // mode=wheel: Custom station on the radio wheel
-    std::string station_name = "Custom";
-    bool silence_clone = true;
-    bool custom_text = true;
-    int  station_icon = 0;
-    bool mute_game_radio = true;
-    bool shuffle = true;
-    int  volume = 35;
-    int  start_station = 0;
-    bool pause_unfocused = true;
-    bool show_song = true;               // put the song playing on Custom in its wheel label
-    bool song_lines = true;              // the wheel's own song title / artist lines for Custom
-    std::string wheel_text = "{station}";   // Custom's wheel label while a song plays
-    int  song_max_chars = 40;            // longest title / artist / song text on the wheel (0 = no limit)
-    int  key_toggle = VK_F8, key_pause = VK_PAUSE, key_next = VK_NEXT, key_prev = VK_PRIOR;
-    int  key_next_track = VK_END, key_prev_track = VK_HOME;
-    int  key_vol_up = VK_OEM_6, key_vol_down = VK_OEM_4;
-    WORD pad_toggle = 0;   // not needed in wheel mode
-    WORD pad_pause = XINPUT_GAMEPAD_RIGHT_SHOULDER | XINPUT_GAMEPAD_X;
-    WORD pad_next_track = XINPUT_GAMEPAD_RIGHT_SHOULDER | XINPUT_GAMEPAD_A;
-    WORD pad_prev_track = XINPUT_GAMEPAD_RIGHT_SHOULDER | XINPUT_GAMEPAD_B;
-    WORD pad_next = 0;   // next music source (Local / YouTube links), any time; X on the open wheel does it too
-    WORD pad_prev = 0;
-    WORD pad_vol_up = 0, pad_vol_down = 0, pad_shuffle = 0;
-    WORD pad_scrub_hold = XINPUT_GAMEPAD_DPAD_LEFT;   // hold this, then RT/LT scrub
-    int  scrub_step = 5;                              // seconds per step
-    int  key_scrub_fwd = 0, key_scrub_back = 0;
-    int  key_shuffle = 0;
-    bool song_bar = true;                             // progress bar (needs the .luau script)
-    float bar_x = 0.4490f, bar_y = 0.2800f, bar_w = 0.0940f, bar_h = 0.0042f, bar_text = 0.0190f;
-    uint32_t bar_color = 0xFF8C00FF;                  // RRGGBBAA
-    bool wheel_volume = true;                         // Y/B on the open radio wheel = volume
-    bool show_controls = true;                        // controls box in the bottom-left while the wheel is open
-    WORD pad_wheel_vol_up = XINPUT_GAMEPAD_Y, pad_wheel_vol_down = XINPUT_GAMEPAD_B;
-    WORD pad_wheel_source = XINPUT_GAMEPAD_X;          // next music source while the wheel is open
-    int  volume_step = 5;
-    int  game_radio_volume = 100;                     // game stations, 0..100
-    float vol_bar_height = 0.085f;
-    float vol_bar_seconds = 2.0f;
-    int  media_slider = 1;                            // which game volume slider is Media (radio)
-    bool play_outside = true;                         // keep playing from the car after getting out
-    float outside_range = 35.0f;                      // metres until it fades out
-    float outside_volume = 0.7f;                      // level just outside the car
-    bool yt_auto_download = true, yt_auto_update = true;
-    int  yt_cache_mb = 2048;
-    bool spotify = true;                              // "Spotify" source on Custom
-    std::string spotify_player = "auto";              // auto | app | browser
-    bool spotify_launch = true;
-};
-
-const char kDefaultIni[] =
-    "; GTA6 Custom Radio - settings\n"
-    ";\n"
-    "; mode = wheel      adds a Custom station to the radio wheel (the toggle key also works)\n"
-    "; mode = hotkey     press the toggle key/button in a vehicle to switch the Custom radio on/off\n"
-    "; mode = radio_off  Custom plays whenever the game radio is set to OFF on the radio wheel\n"
-    "mode=wheel\n"
-    "; wheel mode: name shown on the radio wheel\n"
-    "station_name=Custom\n"
-        "; 1 = remove the copied station's songs so only your music plays on Custom\n"
-    "silence_clone=1\n"
-    "; 1 = give Custom its own name via a text hook (0 = safe mode, borrows a hidden station's name)\n"
-    "custom_text=1\n"
-    "; wheel mode: logo. 0 = default, or 1-22 = use the logo of that station on the wheel\n"
-    "; (numbered in the order the game lists its stations; try a few)\n"
-    "station_icon=0\n"
-    "; silence the car's own radio while Custom is on\n"
-    "mute_game_radio=1\n"
-    "shuffle=1\n"
-    "volume=35\n"
-    "pause_when_unfocused=1\n"
-    "; wheel mode: 1 = show the song title and artist on the radio wheel's own song lines\n"
-    "; (the smaller text under the station name), like the game's stations. Needs custom_text=1.\n"
-    "song_lines=1\n"
-    "; wheel mode: 1 = also put the song in Custom's name on the wheel (see wheel_text).\n"
-    "; Needs custom_text=1.\n"
-    "show_song=1\n"
-    "; Custom's name on the wheel while a song plays. {station} = station_name,\n"
-    "; {title} / {artist} = from the file's tags, {song} = Artist - Title. ~n~ = new line.\n"
-    "; With song_lines=0, try wheel_text=\"{station} | {song}\" or \"{station}~n~{title}~n~{artist}\"\n"
-    "wheel_text=\"{station}\"\n"
-    "; longest title / artist / song on the wheel, in characters (0 = no limit)\n"
-    "song_max_chars=40\n"
-    ";\n"
-    "; Keyboard: F1-F12, PGUP, PGDN, HOME, END, INSERT, DELETE, PAUSE, NUMPLUS, NUMMINUS,\n"
-    "; a letter/digit, [ ] - = , or a hex virtual-key code like 0x77. Leave empty to disable.\n"
-    "key_toggle=F8\n"
-    "key_pause=PAUSE\n"
-    "key_next_track=END\n"
-    "key_prev_track=HOME\n"
-    "key_vol_up=]\n"
-    "key_vol_down=[\n"
-    ";\n"
-    "; Controller (XInput): RB LB A B X Y UP DOWN LEFT RIGHT BACK START LS RS joined with +\n"
-"; (toggle is only needed in hotkey mode, e.g. pad_toggle=LB+B)\n"
-    "pad_toggle=\n"
-    "pad_pause=RB+X\n"
-    "pad_next_track=RB+A\n"
-    "pad_prev_track=RB+B\n"
-    "; volume / shuffle on the controller (empty = not bound), e.g. LB+RIGHT\n"
-    "pad_vol_up=\n"
-    "pad_vol_down=\n"
-    "pad_shuffle=\n"
-    "; scrubbing: hold pad_scrub_hold, then RT = forward, LT = back.\n"
-    "; half press = 1-second steps, full press = scrub_step_seconds steps\n"
-    "pad_scrub_hold=LEFT\n"
-    "scrub_step_seconds=5\n"
-    "; keyboard scrubbing (held keys repeat), e.g. key_scrub_fwd=0x27 for the right arrow\n"
-    "key_scrub_fwd=\n"
-    "key_scrub_back=\n"
-    "key_shuffle=\n"
-    ";\n"
-    "; progress bar under the song title/artist while the radio wheel is open, with the\n"
-    "; position on the left and the song length on the right. Position/size are fractions of\n"
-    "; the game window (0.5 = middle); bar_text = height of the times.\n"
-    "song_bar=1\n"
-    "bar_x=0.4490\n"
-    "bar_y=0.2800\n"
-    "bar_width=0.0940\n"
-    "bar_height=0.0042\n"
-    "bar_text=0.0190\n"
-    "; RRGGBB or RRGGBBAA\n"
-    "bar_color=FF8C00\n"
-    ";\n"
-    "; volume on the radio wheel: while the wheel is open, Y/B changes the volume of the\n"
-    "; station playing (Custom's own volume, or the game radio's). A vertical bar under the song\n"
-    "; bar shows it for vol_bar_seconds, then fades.\n"
-    "wheel_volume=1\n"
-    "; 1 = show the controller controls in the bottom-left corner while the radio wheel is open\n"
-    "show_controls=1\n"
-    "pad_wheel_vol_up=Y\n"
-    "pad_wheel_vol_down=B\n"
-    "volume_step=5\n"
-    "; game stations' volume, 0-100 (changed in game with Y/B on the wheel; this is the start value)\n"
-    "game_radio_volume=100\n"
-    "vol_bar_height=0.085\n"
-    "vol_bar_seconds=2\n"
-    ";\n"
-    "; keep Custom playing from the car after you get out while the engine and radio stay on,\n"
-    "; fading out with distance like the game's radio (range in metres; level just outside, 0-1)\n"
-    "play_outside_car=1\n"
-    "outside_range=35\n"
-    "outside_volume=0.7\n"
-    ";\n"
-    "; YouTube / YouTube Music: put video, album or playlist links in youtube.txt (one per line).\n"
-    "; Each link becomes a music source on Custom, after Local Music; switch with the source buttons.\n"
-    "; The first time, the mod downloads the tools it needs (yt-dlp, deno, ffmpeg; about 150 MB)\n"
-    "; into the tools folder. 0 = don't download them (put yt-dlp.exe, deno.exe and ffmpeg.exe there yourself)\n"
-    "youtube_auto_download=1\n"
-    "; 1 = update yt-dlp at each start (YouTube changes often; an old yt-dlp stops working)\n"
-    "youtube_auto_update=1\n"
-    "; songs are kept in the cache folder after their first play, up to this many MB (0 = no cache)\n"
-    "youtube_cache_mb=2048\n"
-    "; switch music source on Custom (Local Music / each YouTube link): X with the radio wheel open,\n"
-    "; or these buttons / keys at any time\n"
-    "pad_wheel_source=X\n"
-    "pad_next_source=\n"
-    "pad_prev_source=\n"
-    "key_next_source=PGDN\n"
-    "key_prev_source=PGUP\n"
-    ";\n"
-    "; Spotify: a \"Spotify\" music source on Custom that steers the Spotify app or the web player\n"
-    "; (play / pause, next, previous, scrubbing, song info, volume) through Windows' media controls.\n"
-    "; No login or Premium needed. spotify_player: auto (app first, else a browser), app, or browser\n"
-    "spotify=1\n"
-    "spotify_player=auto\n"
-    "; 1 = start the Spotify app when you pick the Spotify source and no player is open\n"
-    "spotify_launch=1\n";
-
-std::string trim(std::string s)
-{
-    const size_t a = s.find_first_not_of(" \t\r\n");
-    if (a == std::string::npos) return {};
-    const size_t b = s.find_last_not_of(" \t\r\n");
-    s = s.substr(a, b - a + 1);
-    const size_t c = s.find(" ;");
-    if (c != std::string::npos) s = trim(s.substr(0, c));
-    return s;
-}
-
-std::string upper(std::string s)
-{
-    for (auto& c : s) c = (char)toupper((unsigned char)c);
-    return s;
-}
-
-int parse_key(std::string v)
-{
-    v = upper(trim(v));
-    if (v.empty()) return 0;
-    if (v.rfind("0X", 0) == 0) return (int)strtol(v.c_str(), nullptr, 16);
-    if (v[0] == 'F' && v.size() >= 2 && isdigit((unsigned char)v[1])) {
-        const int n = atoi(v.c_str() + 1);
-        if (n >= 1 && n <= 24) return VK_F1 + n - 1;
-    }
-    struct { const char* n; int vk; } names[] = {
-        {"PGUP", VK_PRIOR}, {"PAGEUP", VK_PRIOR}, {"PGDN", VK_NEXT}, {"PAGEDOWN", VK_NEXT},
-        {"HOME", VK_HOME}, {"END", VK_END}, {"PAUSE", VK_PAUSE}, {"INSERT", VK_INSERT}, {"DELETE", VK_DELETE},
-        {"NUMPLUS", VK_ADD}, {"NUMMINUS", VK_SUBTRACT}, {"[", VK_OEM_4}, {"]", VK_OEM_6},
-        {"-", VK_OEM_MINUS}, {"=", VK_OEM_PLUS}, {",", VK_OEM_COMMA}, {".", VK_OEM_PERIOD},
-    };
-    for (auto& n : names)
-        if (v == n.n) return n.vk;
-    if (v.size() == 1 && isalnum((unsigned char)v[0])) return v[0];
-    return 0;
-}
-
-WORD parse_pad(std::string v)
-{
-    v = upper(trim(v));
-    WORD bits = 0;
-    size_t pos = 0;
-    while (pos <= v.size()) {
-        size_t e = v.find('+', pos);
-        if (e == std::string::npos) e = v.size();
-        const std::string t = trim(v.substr(pos, e - pos));
-        pos = e + 1;
-        struct { const char* n; WORD b; } names[] = {
-            {"RB", XINPUT_GAMEPAD_RIGHT_SHOULDER}, {"LB", XINPUT_GAMEPAD_LEFT_SHOULDER},
-            {"A", XINPUT_GAMEPAD_A}, {"B", XINPUT_GAMEPAD_B}, {"X", XINPUT_GAMEPAD_X}, {"Y", XINPUT_GAMEPAD_Y},
-            {"UP", XINPUT_GAMEPAD_DPAD_UP}, {"DOWN", XINPUT_GAMEPAD_DPAD_DOWN},
-            {"LEFT", XINPUT_GAMEPAD_DPAD_LEFT}, {"RIGHT", XINPUT_GAMEPAD_DPAD_RIGHT},
-            {"BACK", XINPUT_GAMEPAD_BACK}, {"START", XINPUT_GAMEPAD_START},
-            {"LS", XINPUT_GAMEPAD_LEFT_THUMB}, {"RS", XINPUT_GAMEPAD_RIGHT_THUMB},
-        };
-        for (auto& n : names)
-            if (t == n.n) bits |= n.b;
-    }
-    return bits;
-}
-
 bool read_text(const std::wstring& path, std::string& out)
 {
     FILE* f = _wfopen(path.c_str(), L"rb");
@@ -358,16 +126,7 @@ void add_missing_ini_keys(const std::wstring& path)
 {
     std::string have;
     if (!read_text(path, have)) return;
-    std::string have_upper = "\n" + upper(have);
-    std::string add;
-    for_each_line(kDefaultIni, [&](const std::string& raw) {
-        const std::string line = trim(raw);
-        if (line.empty() || line[0] == ';') return;
-        const size_t eq = line.find('=');
-        if (eq == std::string::npos) return;
-        const std::string key = upper(trim(line.substr(0, eq)));
-        if (have_upper.find("\n" + key + "=") == std::string::npos) add += raw + "\n";
-    });
+    const std::string add = fm::compute_missing_ini_keys(have, fm::kDefaultIni);
     if (add.empty()) return;
     if (FILE* f = _wfopen(path.c_str(), L"ab")) {
         if (!have.empty() && have.back() != '\n') fputs("\n", f);
@@ -377,92 +136,11 @@ void add_missing_ini_keys(const std::wstring& path)
     }
 }
 
-Config load_config(const std::wstring& path)
+fm::Config load_config(const std::wstring& path)
 {
-    Config c;
     std::string text;
-    if (!read_text(path, text)) return c;
-    for_each_line(text, [&](const std::string& raw) {
-        const std::string line = trim(raw);
-        if (line.empty() || line[0] == ';' || line[0] == '#') return;
-        const size_t eq = line.find('=');
-        if (eq == std::string::npos) return;
-        const std::string k = upper(trim(line.substr(0, eq)));
-        const std::string v = trim(line.substr(eq + 1));
-        if (k == "MODE") {
-            c.radio_off_mode = upper(v) == "RADIO_OFF";
-            c.wheel_mode = upper(v) == "WHEEL";
-        }
-        else if (k == "STATION_NAME") c.station_name = v;
-        else if (k == "CUSTOM_TEXT") c.custom_text = atoi(v.c_str()) != 0;
-        else if (k == "SILENCE_CLONE") c.silence_clone = atoi(v.c_str()) != 0;
-        else if (k == "STATION_ICON") c.station_icon = atoi(v.c_str());
-        else if (k == "MUTE_GAME_RADIO") c.mute_game_radio = atoi(v.c_str()) != 0;
-        else if (k == "SHUFFLE") c.shuffle = atoi(v.c_str()) != 0;
-        else if (k == "VOLUME") c.volume = atoi(v.c_str());
-        else if (k == "START_STATION") c.start_station = atoi(v.c_str());
-        else if (k == "PAUSE_WHEN_UNFOCUSED") c.pause_unfocused = atoi(v.c_str()) != 0;
-        else if (k == "SHOW_SONG") c.show_song = atoi(v.c_str()) != 0;
-        else if (k == "SONG_LINES") c.song_lines = atoi(v.c_str()) != 0;
-        else if (k == "WHEEL_TEXT")
-            c.wheel_text = v.size() >= 2 && v.front() == '"' && v.back() == '"' ? v.substr(1, v.size() - 2) : v;
-        else if (k == "SONG_MAX_CHARS") c.song_max_chars = atoi(v.c_str());
-        else if (k == "KEY_TOGGLE") c.key_toggle = parse_key(v);
-        else if (k == "KEY_NEXT" || k == "KEY_NEXT_SOURCE") c.key_next = parse_key(v);
-        else if (k == "KEY_PREV" || k == "KEY_PREV_SOURCE") c.key_prev = parse_key(v);
-        else if (k == "KEY_PAUSE") c.key_pause = parse_key(v);
-        else if (k == "KEY_NEXT_TRACK" || k == "KEY_SKIP") c.key_next_track = parse_key(v);
-        else if (k == "KEY_PREV_TRACK") c.key_prev_track = parse_key(v);
-        else if (k == "KEY_VOL_UP") c.key_vol_up = parse_key(v);
-        else if (k == "KEY_VOL_DOWN") c.key_vol_down = parse_key(v);
-        else if (k == "PAD_TOGGLE") c.pad_toggle = parse_pad(v);
-        else if (k == "PAD_NEXT" || k == "PAD_NEXT_SOURCE") c.pad_next = parse_pad(v);
-        else if (k == "PAD_PREV" || k == "PAD_PREV_SOURCE") c.pad_prev = parse_pad(v);
-        else if (k == "PAD_WHEEL_SOURCE") c.pad_wheel_source = parse_pad(v);
-        else if (k == "SPOTIFY") c.spotify = atoi(v.c_str()) != 0;
-        else if (k == "SPOTIFY_PLAYER") { c.spotify_player = v; for (auto& ch : c.spotify_player) ch = (char)tolower((unsigned char)ch); }
-        else if (k == "SPOTIFY_LAUNCH") c.spotify_launch = atoi(v.c_str()) != 0;
-        else if (k == "YOUTUBE_AUTO_DOWNLOAD") c.yt_auto_download = atoi(v.c_str()) != 0;
-        else if (k == "YOUTUBE_AUTO_UPDATE") c.yt_auto_update = atoi(v.c_str()) != 0;
-        else if (k == "YOUTUBE_CACHE_MB") c.yt_cache_mb = atoi(v.c_str());
-        else if (k == "PAD_PAUSE") c.pad_pause = parse_pad(v);
-        else if (k == "PAD_NEXT_TRACK" || k == "PAD_SKIP") c.pad_next_track = parse_pad(v);
-        else if (k == "PAD_PREV_TRACK") c.pad_prev_track = parse_pad(v);
-        else if (k == "PAD_VOL_UP") c.pad_vol_up = parse_pad(v);
-        else if (k == "PAD_VOL_DOWN") c.pad_vol_down = parse_pad(v);
-        else if (k == "PAD_SHUFFLE") c.pad_shuffle = parse_pad(v);
-        else if (k == "PAD_SCRUB_HOLD") c.pad_scrub_hold = parse_pad(v);
-        else if (k == "SCRUB_STEP_SECONDS") c.scrub_step = atoi(v.c_str());
-        else if (k == "KEY_SCRUB_FWD") c.key_scrub_fwd = parse_key(v);
-        else if (k == "KEY_SCRUB_BACK") c.key_scrub_back = parse_key(v);
-        else if (k == "KEY_SHUFFLE") c.key_shuffle = parse_key(v);
-        else if (k == "SONG_BAR") c.song_bar = atoi(v.c_str()) != 0;
-        else if (k == "BAR_X") c.bar_x = (float)atof(v.c_str());
-        else if (k == "BAR_Y") c.bar_y = (float)atof(v.c_str());
-        else if (k == "BAR_WIDTH") c.bar_w = (float)atof(v.c_str());
-        else if (k == "BAR_HEIGHT") c.bar_h = (float)atof(v.c_str());
-        else if (k == "BAR_TEXT") c.bar_text = (float)atof(v.c_str());
-        else if (k == "WHEEL_VOLUME") c.wheel_volume = atoi(v.c_str()) != 0;
-        else if (k == "SHOW_CONTROLS") c.show_controls = atoi(v.c_str()) != 0;
-        else if (k == "PAD_WHEEL_VOL_UP") c.pad_wheel_vol_up = parse_pad(v);
-        else if (k == "PAD_WHEEL_VOL_DOWN") c.pad_wheel_vol_down = parse_pad(v);
-        else if (k == "VOLUME_STEP") c.volume_step = atoi(v.c_str());
-        else if (k == "GAME_RADIO_VOLUME") c.game_radio_volume = std::clamp(atoi(v.c_str()), 0, 100);
-        else if (k == "VOL_BAR_HEIGHT") c.vol_bar_height = (float)atof(v.c_str());
-        else if (k == "VOL_BAR_SECONDS") c.vol_bar_seconds = (float)atof(v.c_str());
-        else if (k == "MEDIA_SLIDER") c.media_slider = atoi(v.c_str());
-        else if (k == "PLAY_OUTSIDE_CAR") c.play_outside = atoi(v.c_str()) != 0;
-        else if (k == "OUTSIDE_RANGE") c.outside_range = (float)atof(v.c_str());
-        else if (k == "OUTSIDE_VOLUME") c.outside_volume = (float)atof(v.c_str());
-        else if (k == "BAR_COLOR") {
-            std::string h = v;
-            if (!h.empty() && h[0] == '#') h.erase(0, 1);
-            uint32_t col = (uint32_t)strtoul(h.c_str(), nullptr, 16);
-            if (h.size() <= 6) col = (col << 8) | 0xFF;
-            c.bar_color = col;
-        }
-    });
-    return c;
+    if (!read_text(path, text)) return {};
+    return fm::load_config_from_string(text);
 }
 
 std::wstring widen(const std::string& s)
@@ -499,14 +177,14 @@ std::vector<fm::Station> load_youtube(const std::wstring& path)
     std::string text;
     if (!read_text(path, text)) return out;
     for_each_line(text, [&](const std::string& raw) {
-        const std::string line = trim(raw);
+        const std::string line = fm::trim(raw);
         if (line.empty() || line[0] == '#' || line[0] == ';') return;
         const size_t h = line.find("http");
         if (h == std::string::npos) return;
-        std::string url = trim(line.substr(h));
+        std::string url = fm::trim(line.substr(h));
         if (url.find("youtube.com") == std::string::npos && url.find("youtu.be") == std::string::npos) return;
-        std::string name = h > 0 ? trim(line.substr(0, h)) : std::string();
-        if (!name.empty() && name.back() == '=') name = trim(name.substr(0, name.size() - 1));
+        std::string name = h > 0 ? fm::trim(line.substr(0, h)) : std::string();
+        if (!name.empty() && name.back() == '=') name = fm::trim(name.substr(0, name.size() - 1));
         if (name.empty()) name = "YouTube " + std::to_string(out.size() + 1);
         fm::Station s;
         s.name = widen(name);
@@ -523,14 +201,14 @@ std::vector<fm::Station> load_stations(const std::wstring& path)
     std::string text;
     if (!read_text(path, text)) return out;
     for_each_line(text, [&](const std::string& raw) {
-        const std::string line = trim(raw);
+        const std::string line = fm::trim(raw);
         if (line.empty() || line[0] == '#' || line[0] == ';') return;
         // Name=URL  (split at the '=' that precedes "http")
         const size_t h = line.find("=http");
         if (h == std::string::npos) return;
         fm::Station s;
-        s.name = widen(trim(line.substr(0, h)));
-        s.url = trim(line.substr(h + 1));
+        s.name = widen(fm::trim(line.substr(0, h)));
+        s.url = fm::trim(line.substr(h + 1));
         if (!s.name.empty()) out.push_back(std::move(s));
     });
     return out;
@@ -584,13 +262,13 @@ void load_state()
     std::string text;
     if (!read_text(g_state_path, text)) return;
     for_each_line(text, [](const std::string& raw) {
-        const std::string line = trim(raw);
+        const std::string line = fm::trim(raw);
         const size_t eq = line.find('=');
         if (eq == std::string::npos || line[0] == ';') return;
-        const std::string k = upper(trim(line.substr(0, eq)));
+        const std::string k = fm::upper(fm::trim(line.substr(0, eq)));
         const int v = atoi(line.c_str() + eq + 1);
         if (k == "LAST_CUSTOM") g_last_custom = v != 0;
-        else if (k == "CUSTOM_SOURCE") g_saved_source = trim(line.substr(eq + 1));
+        else if (k == "CUSTOM_SOURCE") g_saved_source = fm::trim(line.substr(eq + 1));
         else if (k == "CUSTOM_STATION") g_saved_station = v;
     });
 }
@@ -663,7 +341,7 @@ bool pad_combo(WORD combo)
 }
 
 // ---- state ---------------------------------------------------------------------------------
-Config g_cfg;
+fm::Config g_cfg;
 fm::RadioEngine g_engine;
 
 // "RB + A", "D-pad Left", ... for the controls box.
@@ -723,48 +401,6 @@ int g_text_tries = 0;
 unsigned g_song_seq = 0;               // engine now-playing version last put on the wheel
 bool g_song_logged = false;
 
-// Cuts text to song_max_chars characters (UTF-8 aware), ending in "...".
-std::string cut_text(std::string s)
-{
-    if (g_cfg.song_max_chars > 0) {
-        size_t chars = 0, i = 0;
-        for (; i < s.size(); ++i) {
-            if (((unsigned char)s[i] & 0xC0) == 0x80) continue;   // UTF-8 continuation byte
-            if (chars == (size_t)g_cfg.song_max_chars) break;
-            ++chars;
-        }
-        if (i < s.size()) {
-            s.resize(i);
-            while (!s.empty() && s.back() == ' ') s.pop_back();
-            s += "...";
-        }
-    }
-    return s;
-}
-
-void replace_all(std::string& s, const std::string& from, const std::string& to)
-{
-    for (size_t p = 0; (p = s.find(from, p)) != std::string::npos; p += to.size()) s.replace(p, from.size(), to);
-}
-
-// Custom's wheel label from wheel_text: {station}, {title}, {artist}, {song}.
-std::string wheel_label(const fm::NowPlaying& np)
-{
-    const std::string name = g_cfg.station_name.empty() ? std::string("Custom") : g_cfg.station_name;
-    if (np.text.empty() || g_cfg.wheel_text.empty()) return name;
-    std::string out = g_cfg.wheel_text;
-    replace_all(out, "{station}", name);
-    replace_all(out, "{title}", cut_text(np.title));
-    replace_all(out, "{artist}", cut_text(np.artist));
-    replace_all(out, "{song}", cut_text(np.text));
-    // A file without an artist leaves a separator or line break dangling at the end: drop it.
-    for (bool changed = true; changed;) {
-        changed = false;
-        while (!out.empty() && (out.back() == ' ' || out.back() == '|' || out.back() == '-')) { out.pop_back(); changed = true; }
-        if (out.size() >= 3 && out.compare(out.size() - 3, 3, "~n~") == 0) { out.resize(out.size() - 3); changed = true; }
-    }
-    return out.empty() ? name : out;
-}
 constexpr uint32_t kTemplateLabel = 0xFD094486u;   // a real label, only read as a model
 double g_wheel_retry = 0.0;
 bool g_active = false;                 // Custom audio currently playing
@@ -930,7 +566,7 @@ void VISE_CALL on_tick(void*, double dt)
             g_song_seq = seq;
             const fm::NowPlaying np = g_engine.now_playing();
             if (g_cfg.show_song) {
-                const std::string label = wheel_label(np);
+                const std::string label = fm::wheel_label(g_cfg, np.text, np.title, np.artist);
                 const bool ok = fm::text_hook_set(label);
                 if (!g_song_logged || !ok) {
                     logf("custom-radio: wheel label %s \"%s\"", ok ? "now shows songs, e.g." : "could not be set to", label.c_str());
@@ -938,8 +574,8 @@ void VISE_CALL on_tick(void*, double dt)
                 }
             }
             if (g_cfg.song_lines) {
-                const std::string title = np.text.empty() ? std::string() : cut_text(np.title);
-                const std::string artist = np.text.empty() ? std::string() : cut_text(np.artist);
+                const std::string title = np.text.empty() ? std::string() : fm::cut_text(np.title, g_cfg.song_max_chars);
+                const std::string artist = np.text.empty() ? std::string() : fm::cut_text(np.artist, g_cfg.song_max_chars);
                 fm::text_hook_set_song(title, artist);
             }
         }
@@ -1204,7 +840,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 {
     const vise::Host api(host);
     if (const auto status = api.check(); status != VISE_OK) return status;
-    if (const auto status = vise::fill_info(info, "gta6-custom-radio", "1.2.0", "based on GTA6-FM by mastersword64"); status != VISE_OK)
+    if (const auto status = vise::fill_info(info, "gta6-custom-radio", "1.3.0", "based on GTA6-FM by mastersword64"); status != VISE_OK)
         return status;
     g_host = api;
 
@@ -1219,7 +855,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         migrated = MoveFileW(old_dir.c_str(), dir.c_str()) != 0;
     CreateDirectoryW(dir.c_str(), nullptr);
     CreateDirectoryW((dir + L"\\music").c_str(), nullptr);
-    write_text_if_missing(dir + L"\\radio.ini", kDefaultIni);
+    write_text_if_missing(dir + L"\\radio.ini", fm::kDefaultIni);
     add_missing_ini_keys(dir + L"\\radio.ini");
     g_log_file = _wfopen((dir + L"\\radio.log").c_str(), L"w");
 
@@ -1244,6 +880,12 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         sp.name = L"Spotify";
         sp.spotify = true;
         stations.push_back(std::move(sp));
+    }
+    if (g_cfg.kittytune) {
+        fm::Station kt;
+        kt.name = L"KittyTune";
+        kt.kittytune = true;
+        stations.push_back(std::move(kt));
     }
     write_text_if_missing(dir + L"\\youtube.txt", kDefaultYoutube);
     std::vector<std::string> yt_urls;
@@ -1284,10 +926,11 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         if (!g_saved_source.empty() && narrow(stations[i].name) == g_saved_source) start = (int)i;
     logf("custom-radio: Custom starts on its last source: %s", narrow(stations[start].name).c_str());
     g_engine.start(&logf, std::move(stations), std::move(files), g_cfg.shuffle, g_cfg.volume, start);
-    if (g_cfg.spotify) {
+    if (g_cfg.spotify || g_cfg.kittytune) {
         fm::SpotifyConfig sc;
         sc.player = g_cfg.spotify_player;
         sc.launch = g_cfg.spotify_launch;
+        sc.kittytune_launch = g_cfg.kittytune_launch;
         fm::spotify_start(&logf, sc);
     }
     if (!yt_urls.empty()) {

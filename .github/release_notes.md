@@ -1,5 +1,12 @@
 GTA6 Custom Radio adds your own **Custom** station to GTA VI's radio wheel (PC, game version 1.0.2.1, VISE).
-Play your own music (MP3, FLAC, WAV, OGG), YouTube / YouTube Music playlists, or Spotify on it.
+Play your own music (MP3, FLAC, WAV, OGG), YouTube / YouTube Music playlists, Spotify, or **KittyTune Desktop** on it.
+
+### New in 1.3.0
+- **KittyTune Desktop integration:** pick the **KittyTune** source on Custom (`X` on the radio wheel) to steer [KittyTune Desktop](https://github.com/alan7383/KittyTuneDesktop) straight from GTA VI:
+  - **Windows SMTC (`KittyTune.KittyTune`):** live song title & artist on the radio wheel, full track timeline/progress bar, play/pause, next/previous track, and scrubbing/seek.
+  - **WASAPI volume & distance fade:** adjusts KittyTune's Windows mixer volume (`Y` / `B` on the wheel, `]` / `[` on keyboard, and out-of-car distance fade) for `KittyTune.exe` as well as `java.exe` / `javaw.exe` (for Gradle dev runs), restoring full volume and pausing when you switch away.
+  - **Auto-launch:** when `KittyTune` is selected and not yet running, automatically launches KittyTune via the `kittytune://` URL protocol or standard Windows install paths (`%LOCALAPPDATA%\KittyTune`, `%LOCALAPPDATA%\Programs\KittyTune`, `%ProgramFiles%\KittyTune`).
+  - **Settings:** `kittytune=1` and `kittytune_launch=1` enabled by default in `radio.ini` (appended automatically when updating).
 
 ### New in 1.2.0
 - **YouTube and YouTube Music:** put playlist, album or video links in `youtube.txt`; each becomes a

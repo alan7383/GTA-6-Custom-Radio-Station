@@ -5,8 +5,8 @@ GTA6 CUSTOM RADIO
 Your own radio station on GTA VI's radio wheel (PC, game version 1.0.2.1, VISE).
 
 GTA6 Custom Radio adds a Custom station to the radio wheel. On it you can play your own music
-(MP3, FLAC, WAV, OGG), YouTube / YouTube Music playlists, or Spotify (desktop app or web player)
-while you drive. Custom is a separate station with its own name, so the game's real stations
+(MP3, FLAC, WAV, OGG), YouTube / YouTube Music playlists, Spotify (desktop app or web player),
+or KittyTune Desktop while you drive. Custom is a separate station with its own name, so the game's real stations
 aren't changed.
 
 CREDITS
@@ -97,8 +97,8 @@ down, 5 at a time (hold to keep going). It works on every station:
 Volume uses Y / B because A on the radio wheel is the game's own "Turn Off" button. Both volumes
 go back to their starting values (volume and game_radio_volume) when the game restarts.
 
-Music sources: Custom can play from several sources: Local Music (your files), Spotify, and one
-source for each YouTube link. With the radio wheel open on Custom, press X to go to the next one;
+Music sources: Custom can play from several sources: Local Music (your files), Spotify, KittyTune,
+and one source for each YouTube link. With the radio wheel open on Custom, press X to go to the next one;
 the source's name shows on screen for a moment. Custom remembers the source you used last, so
 picking Custom on the wheel (or starting the game) goes straight back to it.
 
@@ -177,6 +177,25 @@ paused and gets its normal volume back.
 - Scrubbing works when the player allows it; if it doesn't, radio.log says so.
 - It needs Windows' media controls: when Spotify plays, the media box with the song should appear
   in quick settings. If it doesn't, see TROUBLESHOOTING.
+
+KittyTune Desktop
+~~~~~~~~~~~~~~~~
+
+Pick the KittyTune source on Custom (press X with the radio wheel open) and the mod steers
+KittyTune Desktop directly from the game: play / pause, next / previous, scrubbing, song title
+and artist, the progress bar on the wheel, WASAPI volume (Y / B or ] / [), and the distance
+fade when you get out of the car.
+
+- Auto-launch: if KittyTune isn't running when you pick the KittyTune source (and
+  kittytune_launch=1), the mod launches it automatically via the kittytune:// protocol or
+  standard install folders (%LOCALAPPDATA%\KittyTune\KittyTune.exe,
+  %LOCALAPPDATA%\Programs\KittyTune\KittyTune.exe, %ProgramFiles%\KittyTune\KittyTune.exe).
+- Volume & dev runs: Windows volume mixing targets KittyTune.exe as well as java.exe and
+  javaw.exe (so running KittyTune via ./gradlew run works too).
+- Leaving the KittyTune source, switching to another station, or turning the radio off pauses
+  KittyTune and restores its normal Windows mixer volume.
+- Like Spotify, KittyTune uses Windows' media controls (SMTC): when KittyTune plays, the media
+  box with the song should appear in quick settings. If it doesn't, see TROUBLESHOOTING.
 
 SETTINGS (PLUGINS\GTA6-CUSTOM-RADIO\RADIO.INI)
 ------------------------------------
@@ -287,8 +306,8 @@ Radio wheel
   vol_bar_seconds   (default: 2)
       How long the volume bar stays after the last press before it fades.
 
-Music sources, YouTube and Spotify
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Music sources, YouTube, Spotify and KittyTune
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
   pad_wheel_source   (default: X)
       Next music source while the radio wheel is open on Custom.
@@ -317,6 +336,12 @@ Music sources, YouTube and Spotify
 
   spotify_launch   (default: 1)
       1 = start the Spotify app when you pick the source and no player is open.
+
+  kittytune   (default: 1)
+      1 = add the KittyTune source on Custom.
+
+  kittytune_launch   (default: 1)
+      1 = start KittyTune when you pick the KittyTune source and it is not running.
 
 Scrubbing
 ~~~~~~~~~
@@ -385,12 +410,15 @@ TROUBLESHOOTING
 - YouTube doesn't play: read the lines starting with youtube: in radio.log. Downloading the tools
   needs an internet connection the first time; if a song can't be found, yt-dlp may need an
   update (keep youtube_auto_update=1).
-- Spotify isn't picked up (radio.log says 0x80070422, or no media box appears in quick settings
-  when Spotify plays): Windows' Now Playing Session Manager service (NPSMSvc) is disabled, often
+- Spotify or KittyTune isn't picked up (radio.log says 0x80070422, or no media box appears in
+  quick settings when playing): Windows' Now Playing Session Manager service (NPSMSvc) is disabled, often
   by a "debloat" tool. In an administrator Command Prompt run
     reg add "HKLM\SYSTEM\CurrentControlSet\Services\NPSMSvc" /v Start /t REG_DWORD /d 3 /f
   and the same for the per-user copy named in radio.log (NPSMSvc_ followed by letters and
   numbers), then restart the PC. 3 is Windows' normal setting (Manual).
+- KittyTune doesn't auto-launch: make sure KittyTune Desktop is installed (registering
+  kittytune:// or placed in %LOCALAPPDATA%\KittyTune\KittyTune.exe or
+  %ProgramFiles%\KittyTune\KittyTune.exe), or start KittyTune manually before picking the source.
 - Saves: with the mod installed, a save made on Custom usually loads back onto Custom; if not, pick
   it on the wheel. Without the mod, the game most likely just picks a normal station for that car.
   To be safe, switch to a normal station before saving.
@@ -408,9 +436,9 @@ TECHNICAL NOTES
   to the first plugin by file name that asks for it, which is this one; the mod passes it straight
   on, so other plugins that draw with it (for example speedometer.asi) and .luau scripts keep
   working. Without the overlay it falls back to its own click-through window on top of the game.
-- Spotify is controlled through Windows' media controls. When the game runner doesn't allow those
-  inside the game, the mod runs that part in a small helper (rundll32 with the plugin file) that
-  ends with the game.
+- Spotify and KittyTune are controlled through Windows' media controls (SMTC) and Windows' WASAPI
+  volume mixer. When the game runner doesn't allow WinRT media controls inside the game, the mod
+  runs that part in a small helper (rundll32 with the plugin file) that ends with the game.
 - YouTube: yt-dlp finds each song's audio, ffmpeg decodes it, and the mod plays it like your own
   files. The tools are downloaded from their official releases, not shipped with the mod.
 - Custom is a copy of a station in the mod's own memory, with its songs removed. The game's real stations

@@ -611,7 +611,7 @@ void RadioEngine::set_shuffle(bool on)
 
 void RadioEngine::next_track()
 {
-    if (is_spotify(station_.load())) { spotify_next(); return; }
+    if (is_smtc(station_.load())) { spotify_next(); return; }
     if (is_stream(station_.load())) { next_station(); return; }
     track_cmd_ = 0;
     station_gen_++;
@@ -619,7 +619,7 @@ void RadioEngine::next_track()
 
 void RadioEngine::prev_track()
 {
-    if (is_spotify(station_.load())) { spotify_prev(); return; }
+    if (is_smtc(station_.load())) { spotify_prev(); return; }
     if (is_stream(station_.load())) { prev_station(); return; }
     track_cmd_ = 2;
     station_gen_++;
@@ -638,7 +638,7 @@ void RadioEngine::set_tracks(int station, std::vector<YtTrack> tracks)
 
 void RadioEngine::seek_by(int ms)
 {
-    if (is_spotify(station_.load())) spotify_seek_by(ms);
+    if (is_smtc(station_.load())) spotify_seek_by(ms);
     else seek_ms_ += ms;
 }
 
@@ -711,15 +711,22 @@ void RadioEngine::worker()
     int fail_streak = 0;
 
     unsigned spot_song = 0;
+    int prev_smtc_st = -1;
     while (!quit_) {
         if (stations_.empty()) { Sleep(200); continue; }
 
-        // Spotify plays its own audio: the engine only steers it and reports its song.
+        // Spotify / KittyTune play their own audio: the engine only steers them and reports their song.
         const int cur_st = station_.load();
-        const bool spot = is_spotify(cur_st);
-        spotify_set_active(spot);
-        if (!spot) spot_song = 0;   // coming back to Spotify shows its song again
-        if (spot) {
+        if (cur_st != prev_smtc_st) {
+            spot_song = 0;
+            prev_smtc_st = cur_st;
+        }
+        const bool kt = is_kittytune(cur_st);
+        const bool sp_st = is_spotify(cur_st);
+        const bool smtc = kt || sp_st;
+        spotify_set_target(kt ? SmtcTarget::KittyTune : sp_st ? SmtcTarget::Spotify : SmtcTarget::None);
+        spotify_set_active(smtc);
+        if (smtc) {
             if (src) { src.reset(); out.flush(); src_gen = -1; src_station = -1; }
             if (was_playing) { out.pause(); was_playing = false; }
             spotify_set_playing(playing_ && GetTickCount64() - hb_ms_.load() <= 300);
@@ -728,12 +735,13 @@ void RadioEngine::worker()
             const SpotifyState sp = spotify_state();
             if (!sp.found && spot_song != ~0u) {
                 spot_song = ~0u;
-                publish_title("Spotify", "Spotify", "Open Spotify to play");
+                if (kt) publish_title("KittyTune", "KittyTune", "Open KittyTune to play");
+                else publish_title("Spotify", "Spotify", "Open Spotify to play");
             }
             if (sp.found && sp.song_id != spot_song) {
                 spot_song = sp.song_id;
                 const std::string text = sp.artist.empty() ? sp.title : sp.artist + " - " + sp.title;
-                log_("custom-radio: [Spotify] %s", text.c_str());
+                log_("custom-radio: [%s] %s", narrow(stations_[cur_st].name).c_str(), text.c_str());
                 publish_title(text, sp.title, sp.artist);
             }
             np_rate_ = 1000;

@@ -23,6 +23,7 @@ struct Station {
     std::string  url;    // empty = local music station
     bool youtube = false;   // url is a YouTube / YouTube Music link (songs come from set_tracks)
     bool spotify = false;   // Spotify app / web player, controlled through Windows' media controls
+    bool kittytune = false; // KittyTune Desktop, controlled through Windows' media controls
 };
 
 struct NowPlaying {
@@ -92,6 +93,8 @@ private:
     std::atomic<unsigned> np_rate_{0};
     bool is_stream(int i) const { return i >= 0 && i < (int)stations_.size() && !stations_[i].url.empty() && !stations_[i].youtube; }
     bool is_spotify(int i) const { return i >= 0 && i < (int)stations_.size() && stations_[i].spotify; }
+    bool is_kittytune(int i) const { return i >= 0 && i < (int)stations_.size() && stations_[i].kittytune; }
+    bool is_smtc(int i) const { return is_spotify(i) || is_kittytune(i); }
 };
 
 } // namespace fm
