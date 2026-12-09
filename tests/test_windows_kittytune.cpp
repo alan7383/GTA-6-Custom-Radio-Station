@@ -12,6 +12,7 @@
 #include "spotify.hpp"
 
 #include <windows.h>
+#include <shellapi.h>
 #include <winreg.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Media.Control.h>

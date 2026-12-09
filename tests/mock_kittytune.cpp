@@ -4,6 +4,9 @@
 //   * Auto-exits when the quit event fires, parent process exits, or after a 25 s safety timeout
 #include <unknwn.h>
 #include <windows.h>
+#include <propsys.h>
+#include <shellapi.h>
+#include <shlobj.h>
 #include <shobjidl.h>
 #include <systemmediatransportcontrolsinterop.h>
 
