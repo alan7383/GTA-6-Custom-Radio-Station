@@ -23,6 +23,16 @@ else()
     target_compile_options(gta6fm_core PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
+if(GTA6_BUILD_PLUGIN OR WIN32)
+    # The repo's own decoders (dr_mp3 / dr_flac / dr_wav / stb_vorbis), compiled as C.
+    add_library(gta6fm_decoders STATIC src/decoders_impl.c src/vorbis_impl.c)
+    if(MSVC)
+        target_compile_options(gta6fm_decoders PRIVATE /W0)
+        target_compile_definitions(gta6fm_decoders PRIVATE _CRT_SECURE_NO_WARNINGS)
+    endif()
+    set_target_properties(gta6fm_decoders PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded")
+endif()
+
 if(GTA6_BUILD_PLUGIN)
     # VISE SDK: installed package (CMAKE_PREFIX_PATH) or a VISE checkout (VISE_ROOT).
     set(VISE_ROOT "" CACHE PATH "Path to a VISE repository checkout")
@@ -36,14 +46,6 @@ if(GTA6_BUILD_PLUGIN)
         target_compile_features(vise_sdk_local INTERFACE cxx_std_20)
         add_library(vise::sdk_cpp ALIAS vise_sdk_local)
     endif()
-
-    # The repo's own decoders (dr_mp3 / dr_flac / dr_wav / stb_vorbis), compiled as C.
-    add_library(gta6fm_decoders STATIC src/decoders_impl.c src/vorbis_impl.c)
-    if(MSVC)
-        target_compile_options(gta6fm_decoders PRIVATE /W0)
-        target_compile_definitions(gta6fm_decoders PRIVATE _CRT_SECURE_NO_WARNINGS)
-    endif()
-    set_target_properties(gta6fm_decoders PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded")
 
     add_library(gta6-custom-radio MODULE
         src/plugin.cpp
