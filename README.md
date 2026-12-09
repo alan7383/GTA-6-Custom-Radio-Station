@@ -1,277 +1,386 @@
-<p align="center">
-  <a href="https://github.com/alan7383/GTA-6-Custom-Radio-Station/releases/latest" title="Download GTA6 Custom Radio v1.3.1">
-    <img src="docs/banner.png" alt="GTA6 Custom Radio × KittyTune Desktop" width="100%" />
-  </a>
-</p>
+# GTA6 Custom Radio
 
-<p align="center">
-  <a href="https://github.com/alan7383/GTA-6-Custom-Radio-Station/releases/latest"><img src="https://img.shields.io/badge/Release-v1.3.1-FF8C00?style=for-the-badge&logo=github" alt="Release v1.3.1" /></a>
-  <img src="https://img.shields.io/badge/GTA%20VI%20PC-1.0.2.1%20(VISE)-1E293B?style=for-the-badge" alt="GTA VI PC 1.0.2.1 VISE" />
-  <a href="https://github.com/alan7383/KittyTuneDesktop"><img src="https://img.shields.io/badge/KittyTune%20Desktop-Integrated-6EA8FF?style=for-the-badge" alt="KittyTune Desktop Integrated" /></a>
-  <a href="https://github.com/alan7383/GTA-6-Custom-Radio-Station/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/alan7383/GTA-6-Custom-Radio-Station/build.yml?style=for-the-badge&label=CI%20Build" alt="CI Build Status" /></a>
-</p>
+Your own radio station on GTA VI's radio wheel (PC, game version 1.0.2.1, VISE).
 
-<p align="center">
-  <strong>Your own Custom station on GTA VI's radio wheel (PC, game version 1.0.2.1, VISE).</strong><br/>
-  Stream <strong>KittyTune Desktop</strong>, <strong>Spotify</strong>, <strong>YouTube / YouTube Music</strong>, or your own <strong>MP3 / FLAC / WAV / OGG</strong> files while you drive — complete with live track metadata, progress bar, scrubbing, and out-of-car distance fade.
-</p>
+GTA6 Custom Radio adds a **Custom** station to the radio wheel. On it you can play your own music
+(MP3, FLAC, WAV, OGG), **YouTube / YouTube Music** playlists, **Spotify** (desktop app or web
+player), or **[KittyTune Desktop](https://github.com/alan7383/KittyTuneDesktop)** while you drive.
+Custom is a separate station with its own name, so the game's real stations aren't changed.
 
-<p align="center">
-  <a href="https://github.com/alan7383/GTA-6-Custom-Radio-Station/releases/latest"><strong>⬇️ Download the latest release (GTA6-Custom-Radio.zip)</strong></a>
-</p>
+**[Download the latest release](https://github.com/alan7383/GTA-6-Custom-Radio-Station/releases/latest)**
 
----
+![The Custom station, named "My Playlist", on the radio wheel](docs/screenshot.png)
 
-<p align="center">
-  <img src="docs/screenshot.png" alt="The Custom station, named My Playlist, on the GTA VI radio wheel" width="880" />
-  <br/><sub><em>In-game Custom station on GTA VI's radio wheel with live song info and progress bar.</em></sub>
-</p>
+## Credits
 
-## ✨ What's New in v1.3.x — KittyTune Desktop Integration
+This mod is a fork of **GTA6 Custom Radio** by **kunaiss**, adding native integration for
+**[KittyTune Desktop](https://github.com/alan7383/KittyTuneDesktop)**.
+The original PC/VISE port is built on **GTA6-FM** by **mastersword64**, originally a PS5 mod:
+https://github.com/mastersword64/GTA6-FM
 
-This fork extends upstream **GTA6 Custom Radio** with full native integration for **[KittyTune Desktop](https://github.com/alan7383/KittyTuneDesktop)** — no extra plugins, no account re-login inside GTA, and zero modifications needed inside KittyTune itself:
+The audio decoders (dr_mp3, dr_flac, dr_wav by David Reid, stb_vorbis by Sean Barrett) come with
+GTA6-FM, and the mod runs on **VISE** by letilav0: https://github.com/letilav0/VISE
 
-- **Dedicated `KittyTune` Source on Custom:** Switch between **Local Music**, **Spotify**, **KittyTune**, and your **YouTube** playlists right from the radio wheel (`X` on controller / `Page Down` on keyboard).
-- **Windows SMTC Live Sync (`KittyTune.KittyTune`):** Displays live song title, artist, and album on the radio wheel (`{title}`, `{artist}`, `{album}`, `{source}`), updates the orange HUD progress bar in real time (even with KittyTune's speed/pitch DSP via `PlaybackRate`), and relays **Play/Pause**, **Next**, **Previous**, **Shuffle**, and **Timeline Scrubbing** directly to KittyTune.
-- **Surgical WASAPI Per-App Volume & Distance Fade:** Targets KittyTune's exact SMTC window PID first (falling back to `KittyTune.exe` / `java.exe` / `javaw.exe`) so `./gradlew run` never touches unrelated Java apps, adjusts volume smoothly with `Y` / `B` on the wheel (or `]` / `[` on keyboard), and fades naturally outside the car. Automatically pauses and restores 100% mixer volume when switching stations.
-- **Smart Auto-Launch & Focus Guard (`kittytune=1`, `kittytune_launch=1`, `kittytune_keep_focus=1`, `kittytune_path=`):** Checks if KittyTune is already running before launching, supports custom `kittytune_path=` for portable ZIP builds as well as `kittytune://` and standard folders, and automatically minimizes an auto-launched KittyTune window once a track is ready so GTA VI keeps focus.
+### Contributors
 
-<p align="center">
-  <img src="docs/kittytune-showcase.png" alt="How GTA6 Custom Radio Steers KittyTune Desktop" width="900" />
-</p>
+| | Contribution |
+| :--- | :--- |
+| [mastersword64](https://github.com/mastersword64) | [GTA6-FM](https://github.com/mastersword64/GTA6-FM): the original PS5 mod this is built on |
+| [letilav0](https://github.com/letilav0) | [VISE](https://github.com/letilav0/VISE): the script extender and SDK the mod runs on |
+| [kunaiss](https://github.com/kunaiss) | [GTA6 Custom Radio](https://github.com/kunaiss/GTA-6-Custom-Radio-Station): the PC/VISE port, YouTube & Spotify integration, and wheel HUD |
+| [gcardoso93](https://github.com/gcardoso93) | Song title and artist on the radio wheel, and the fix for a crash after loading a save |
+| [alan7383](https://github.com/alan7383) | [KittyTune Desktop](https://github.com/alan7383/KittyTuneDesktop) integration (SMTC, PID-targeted WASAPI mixer, auto-launch & focus guard, tests) |
 
 ---
 
-## 📦 Requirements
+## Requirements
 
-- **GTA VI (1.0.2.1)** on a PC runner supported by VISE (`Larp` / `CNF-Larp`, `LARPSLOP`, `VIctory`, `ReVIctory`, `Vesper`).
-- **VISE** installed: `xinput1_4.dll`, `vise_core.dll`, and a `plugins` folder next to your runner `.exe`.
-  - *Tip:* Set `enable_overlay = true` in `vise.ini` so the progress bar, volume bar, and controls box render inside the game (and show up in recordings/clips).
-- *(Optional)* **[KittyTune Desktop](https://github.com/alan7383/KittyTuneDesktop)** installed on Windows if you want to use the **KittyTune** source.
+- GTA VI **1.0.2.1** on a PC runner that VISE supports (Larp / CNF-Larp, LARPSLOP, VIctory,
+  ReVIctory, Vesper)
+- **VISE** installed: `xinput1_4.dll`, `vise_core.dll` and a `plugins` folder next to your runner `.exe`
+- *(Optional)* **[KittyTune Desktop](https://github.com/alan7383/KittyTuneDesktop)** installed on Windows if you want to use the **KittyTune** source
 
----
+## Install
 
-## 🚀 Easy Installation
+1. Download `GTA6-Custom-Radio.zip` from the [releases](https://github.com/alan7383/GTA-6-Custom-Radio-Station/releases/latest) and unzip it.
+2. Copy the `plugins` folder from the zip into the folder that holds your runner `.exe`
+   (for Larp that's `Larp\bin\`). It merges with the `plugins` folder that's already there.
+   You should end up with:
 
-1. **[Download `GTA6-Custom-Radio.zip`](https://github.com/alan7383/GTA-6-Custom-Radio-Station/releases/latest)** from the Releases page and unzip it.
-2. Copy the `plugins` folder from the zip into the folder that holds your runner `.exe` (for Larp that's `Larp\bin\`). It merges cleanly with your existing `plugins` folder:
-
-   ```text
+   ```
    <runner folder>\plugins\gta6-custom-radio.asi
    <runner folder>\plugins\gta6-custom-radio\radio.ini
    <runner folder>\plugins\gta6-custom-radio\music\
    ```
 
-3. *(Optional for local files)* Drop your `.mp3`, `.flac`, `.wav`, or `.ogg` tracks into `plugins\gta6-custom-radio\music\` (sub-folders are supported).
-4. Start the game, hop in a car, open the radio wheel, select **Custom**, and press **X** (`Page Down` on keyboard) to cycle through **Local Music → Spotify → KittyTune → YouTube**.
+3. *(Optional)* Put your music in `plugins\gta6-custom-radio\music\`. Sub-folders are fine.
+4. Start the game, get in a car, open the radio wheel and pick **Custom** (press **X** or `Page Down`
+   to switch between Local Music, Spotify, KittyTune, and YouTube).
 
-### Updating & Uninstalling
+**Updating:** replace `gta6-custom-radio.asi` only. Keep your own `radio.ini`;
+settings added in newer versions are appended to your `radio.ini` automatically.
 
-- **Updating:** Replace `plugins\gta6-custom-radio.asi` only. Keep your existing `radio.ini` — new KittyTune settings (`kittytune=1`, `kittytune_launch=1`, `kittytune_path=`, `kittytune_keep_focus=1`) are appended to your `radio.ini` automatically on first launch.
-- **Coming from the earlier test build (`gta6-fm.asi`):** Delete `plugins\gta6-fm.asi`. On first start, `plugins\gta6-fm` is migrated to `plugins\gta6-custom-radio` automatically (the mod stays inactive while `gta6-fm.asi` is still present).
-- **Uninstalling:** Delete `plugins\gta6-custom-radio.asi` and the `plugins\gta6-custom-radio` folder. No game files or saves are modified; everything runs in memory.
+**Coming from the earlier test version (`gta6-fm.asi`):** delete `plugins\gta6-fm.asi`. The first
+time the game starts, your `plugins\gta6-fm` folder (settings and music) is moved to
+`plugins\gta6-custom-radio` automatically. The mod stays off while the old `gta6-fm.asi` is still there.
+
+**Uninstalling:** delete `plugins\gta6-custom-radio.asi` and the `plugins\gta6-custom-radio` folder.
+The mod doesn't change any game files or saves; everything happens in memory while the game runs.
 
 ---
 
-## 🎮 How to Use
+## How to use
 
-- **Pick Custom on the radio wheel** in any car to hear your music. Pick any other station to switch back.
-- Custom **pauses** when you pause the game or alt-tab away from the game window, and resumes where it left off.
-- **Getting out of the car:** The music stays on and fades naturally with distance, just like the game's radio.
-- **Turning the car radio off** silences Custom too, and its playback buttons stop intercepting inputs until the radio is back on.
-- **Loading a save:** The game usually puts your car back on Custom automatically; if not, simply pick Custom on the wheel again.
+- **Pick Custom on the radio wheel** in any car to hear your music. Pick another station to switch back.
+- Custom **pauses** when you pause the game or switch away from the game window, and resumes where
+  it left off.
+- **Getting out of the car:** the music now stays on and fades with distance, like the game's radio.
+- **Turning the car radio off** silences Custom too, and its buttons stop working until the radio is on again.
+- After you **load a save**, the game usually puts your car back on Custom by itself. If it doesn't,
+  pick Custom on the wheel again.
 
 ### Controls (defaults)
 
 | Action | Controller | Keyboard |
 | :--- | :--- | :--- |
-| **Next song** | `RB + A` | `End` |
-| **Previous song** *(restarts if > 3 s in)* | `RB + B` | `Home` |
-| **Pause / Play** | `RB + X` | `Pause` |
-| **Scrub forward / back** | Hold `D-pad Left`, then `RT` / `LT` | *(not set)* |
-| **Volume up / down** *(with radio wheel open)* | `Y` / `B` | — |
-| **Next / Prev music source** *(Local / Spotify / KittyTune / YouTube)* | `X` *(on Custom wheel)* | `Page Down` / `Page Up` |
-| **Custom volume up / down** | *(not set)* | `]` / `[` |
-| **Custom on / off without wheel** | *(not set)* | `F8` |
+| Next song | RB + A | End |
+| Previous song (restarts the song if more than 3 s in) | RB + B | Home |
+| Pause / play | RB + X | Pause |
+| Scrub forward / back | Hold D-pad Left, then RT / LT | (not set) |
+| Volume up / down, with the radio wheel open | Y / B | |
+| Next music source (Local Music / Spotify / KittyTune / YouTube links), with the radio wheel open on Custom | X | Page Down (Page Up = previous) |
+| Custom volume up / down | (not set) | `]` / `[` |
+| Custom on / off without the wheel | (not set) | F8 |
 
-> **Scrubbing:** Hold **D-pad Left**, then press **RT** (forward) or **LT** (back). A half press seeks 1 second at a time; a full press seeks 5 seconds at a time.
->
-> **Volume on the radio wheel:** While the wheel is open, **Y** / **B** adjusts volume by 5 per step — changing Custom's volume (or KittyTune/Spotify's Windows mixer volume) when on Custom, and the game stations' volume when on a vanilla station.
+The song, pause and scrub buttons only work while Custom is playing, so they don't get in the way of
+the game's own controls.
 
-### On the Radio Wheel
+**Scrubbing:** hold **D-pad Left**, then press **RT** to go forward or **LT** to go back. A half press
+moves 1 second at a time, for precise seeking; a full press moves 5 seconds at a time. Keep the
+trigger held to keep moving.
 
-- **Song title & artist:** Shown cleanly under the station name and updated live as tracks change.
-- **Progress bar:** Orange bar under the song info with elapsed time on the left, track length on the right, and `LT` / `RT` prompts.
-- **Volume bar:** Vertical bar under the progress bar that appears when adjusting volume with `Y` / `B` and fades out automatically.
-- **Controls box:** Bottom-left controller legend while the radio wheel is open (`show_controls=0` hides it).
+**Volume on the radio wheel:** while the radio wheel is open, **Y** turns the volume up and **B**
+turns it down, 5 at a time (hold to keep going). It works on every station:
+
+- On **Custom** it changes Custom's volume (or Spotify / KittyTune's Windows mixer volume).
+- On any **game station** it changes the volume of the game's radio stations, separately from the
+  game's own Media volume setting (TV and other sounds aren't affected).
+
+Volume uses Y / B because **A** on the radio wheel is the game's own "Turn Off" button. Both volumes go
+back to their starting values (`volume` and `game_radio_volume`) when the game restarts.
+
+**Music sources:** Custom can play from several sources: **Local Music** (your files), **Spotify**,
+**KittyTune**, and one source for each YouTube link. With the radio wheel open on Custom, press **X** to go to the
+next one; the source's name shows on screen for a moment. Custom remembers the source you used last,
+so picking Custom on the wheel (or starting the game) goes straight back to it.
+
+### On the radio wheel
+
+- **Song title and artist:** shown under the station name while Custom plays, and they change as soon as
+  the song changes.
+- **Progress bar:** an orange bar under the song info, with your place in the song on the left and the
+  song's length on the right, and **LT** / **RT** at its ends as a reminder of the scrub buttons. It moves as the song plays and when you scrub. It only shows while the
+  radio wheel is open on Custom.
+- **Volume bar:** a vertical bar under the progress bar shows the volume while you change it with Y / B,
+  and fades away after a couple of seconds.
+- **Controls:** a small box in the bottom-left corner lists the controller buttons while the radio
+  wheel is open: on Custom, its own controls; on the game's stations, the volume buttons. It follows
+  your `radio.ini`, so a button you change or turn off changes there too (`show_controls=0` hides it).
+
+The progress bar, volume bar and controls box are drawn inside the game through VISE's overlay, so they also show up in
+recordings and clips. That needs `enable_overlay = true` in `vise.ini` (VISE leaves it off unless you turn it on). Without it, the mod
+draws them in a small see-through window over the game instead; then the game has to run borderless or
+windowed, and the bars won't show in recordings.
+
+### KittyTune Desktop
+
+Pick the **KittyTune** source on Custom and the mod steers **[KittyTune Desktop](https://github.com/alan7383/KittyTuneDesktop)** for you without requiring any changes to KittyTune itself: play / pause, next / previous, scrubbing, shuffle, song title / artist / album metadata, the progress bar on the wheel (interpolated using KittyTune's active `PlaybackRate` speed effects), WASAPI volume, and the fade when you get out of the car.
+
+- **Windows media controls & mixer:** KittyTune plays its own audio (keeping your EQ, AutoEQ, audio effects, Discord Rich Presence, and lossless/SoundCloud playback intact). The mod matches Windows' SMTC session `KittyTune.KittyTune`, targets KittyTune's exact SMTC window PID in the Windows volume mixer first (falling back to `KittyTune.exe`, `java.exe`, and `javaw.exe` so `./gradlew run` works cleanly without affecting other Java apps), and pauses / restores 100% volume when you switch away or turn the radio off.
+- **Auto-launch & focus guard:** if KittyTune isn't running when you pick the source (and `kittytune_launch=1`), the mod checks `kittytune_path`, `HKCU\Software\Classes\kittytune` (`kittytune://`), and standard install folders (`%LOCALAPPDATA%\KittyTune\KittyTune.exe`, `%LOCALAPPDATA%\Programs\KittyTune\KittyTune.exe`, `%ProgramFiles%\KittyTune\KittyTune.exe`) and starts it automatically. Once a track is ready, `kittytune_keep_focus=1` minimizes the newly launched window if it took focus from GTA VI; if KittyTune is already running with no track active, the mod avoids re-launching and shows `"Start a track in KittyTune"` on the wheel.
+
+### Your music
+
+Custom plays the music files in `plugins\gta6-custom-radio\music\` (MP3, FLAC, WAV, OGG).
+Sub-folders are scanned too. Restart the game after adding music, because the folder is read at startup.
+
+Song names come from the files' own tags (ID3 in MP3, Vorbis comments in FLAC and OGG, INFO or ID3
+in WAV) and show as **Artist - Title**. A file without tags shows its file name instead. The song
+playing on Custom is shown on the radio wheel under the station name, on the wheel's own title and
+artist lines like the game's stations (see `song_lines`), and written to `radio.log`.
+
+### YouTube and YouTube Music
+
+1. Start the game once; the mod creates `plugins\gta6-custom-radio\youtube.txt`.
+2. Put your links in it, one per line: playlists, albums or single videos, from YouTube or YouTube
+   Music. You can put a name before a link: `Chill Mix=https://music.youtube.com/playlist?list=...`
+3. Restart the game. Each link becomes a music source on Custom.
+
+The first time, the mod downloads the free tools it needs to play YouTube (about 150 MB, once) into
+`plugins\gta6-custom-radio\tools`: [yt-dlp](https://github.com/yt-dlp/yt-dlp),
+[deno](https://github.com/denoland/deno) and [ffmpeg](https://github.com/yt-dlp/FFmpeg-Builds), all
+from their official GitHub releases. `radio.log` shows the progress. yt-dlp updates itself at each
+start, because YouTube changes often.
+
+Everything works as with your own files: song title and artist on the wheel, the progress bar,
+scrubbing, next / previous and shuffle. A song that hasn't played before takes a few seconds to start;
+after it plays it's kept in `plugins\gta6-custom-radio\cache` (up to 2 GB, see `youtube_cache_mb`), so it
+starts instantly next time. The mod also saves the next song ahead. Your `music` folder is never touched.
+
+Playing YouTube this way uses yt-dlp, which YouTube's terms of service don't allow. Use it at your own
+risk, and only with music you're allowed to listen to.
+
+### Spotify
+
+Pick the **Spotify** source on Custom and the mod controls Spotify for you: play / pause, next /
+previous, scrubbing, the song title and artist and the progress bar on the wheel, volume, and the fade
+when you get out of the car. It works with the **Spotify desktop app** and the **web player**
+(open.spotify.com) in your browser. No login or Premium is needed; Spotify just has to be open. If no
+player is open when you pick the source, the mod starts the desktop app.
+
+Spotify keeps playing its own sound; the mod steers it through Windows' media controls (the same ones
+the media keys and the media box in quick settings use) and sets its volume in the Windows volume mixer.
+When you leave the Spotify source, switch station or turn the radio off, Spotify is paused and gets its
+normal volume back.
+
+- **Web player:** Windows sets volume per app, so with the web player Y / B and the fade change your
+  whole browser's volume, not just the Spotify tab. Windows also only says which browser is playing, not
+  which tab, so keep other tabs quiet (or use `spotify_player=app`).
+- **Scrubbing** works when the player allows it; if it doesn't, `radio.log` says so.
+- **It needs Windows' media controls:** when Spotify plays, the media box with the song should appear in
+  quick settings. If it doesn't, see Troubleshooting.
 
 ---
 
-## 🎵 Music Sources
+## Settings (`plugins\gta6-custom-radio\radio.ini`)
 
-### 1. KittyTune Desktop
-
-Pick the **KittyTune** source on Custom (`X` on the radio wheel) and the mod steers **[KittyTune Desktop](https://github.com/alan7383/KittyTuneDesktop)** straight from GTA VI:
-
-- **Auto-launch & focus protection (`kittytune_launch=1`, `kittytune_keep_focus=1`, `kittytune_path=`):** If KittyTune isn't already running when you select the **KittyTune** source, the mod checks `kittytune_path`, `HKCU\Software\Classes\kittytune` (`kittytune://`), and standard install paths (`%LOCALAPPDATA%\KittyTune\KittyTune.exe`, `%LOCALAPPDATA%\Programs\KittyTune\KittyTune.exe`, `%ProgramFiles%\KittyTune\KittyTune.exe`) and launches it automatically — minimizing it once ready so GTA VI keeps focus. If KittyTune is already open without a track loaded, it avoids re-launching and prompts `"Start a track in KittyTune"`.
-- **Live SMTC metadata & controls:** Matches Windows' SMTC session `KittyTune.KittyTune` to display Title, Artist, Album (`{album}`), and speed-aware timeline progress (`PlaybackRate`) on the radio wheel, and forwards Play/Pause, Next, Previous, Shuffle, and Seek commands (with gentle initial buffering retry).
-- **Surgical WASAPI volume & distance fade:** Matches KittyTune's SMTC window PID first (falling back to `KittyTune.exe` / `java.exe` / `javaw.exe`) so `./gradlew run` never alters unrelated Java apps. Leaving the KittyTune source, switching stations, or turning off the radio pauses KittyTune and restores its volume to 100%.
-
-### 2. Local Music
-
-Drop `.mp3`, `.flac`, `.wav`, or `.ogg` files into `plugins\gta6-custom-radio\music\` (including sub-folders) and restart the game. Track names are read from ID3 / Vorbis / INFO tags and displayed as `Artist - Title`.
-
-### 3. Spotify
-
-Pick the **Spotify** source on Custom to steer either the **Spotify desktop app** or **web player** (`open.spotify.com`) via Windows' media controls and WASAPI mixer. No login or Premium required. If no player is open and `spotify_launch=1`, the mod starts Spotify for you.
-*(Note: for the web player, Windows controls volume per browser process, so keep other audio tabs quiet or set `spotify_player=app`.)*
-
-### 4. YouTube & YouTube Music
-
-1. Start the game once so the mod creates `plugins\gta6-custom-radio\youtube.txt`.
-2. Add one playlist, album, or video URL per line (optionally named, e.g. `Chill Mix=https://music.youtube.com/playlist?list=...`).
-3. Restart the game. Each entry becomes a selectable source on Custom.
-
-On first use, the mod downloads [yt-dlp](https://github.com/yt-dlp/yt-dlp), [deno](https://github.com/denoland/deno), and [ffmpeg](https://github.com/yt-dlp/FFmpeg-Builds) (~150 MB) into `plugins\gta6-custom-radio\tools\`, and caches played tracks in `cache\` (up to `youtube_cache_mb`).
-*Note: Playing YouTube via `yt-dlp` violates YouTube's Terms of Service; use at your own risk.*
-
----
-
-## ⚙️ Settings (`plugins\gta6-custom-radio\radio.ini`)
-
-Settings are loaded at game startup (**restart the game after editing**). Lines starting with `;` are comments.
+Settings are read when the game starts, so **restart the game after editing**. Lines starting
+with `;` are comments.
 
 ### General
 
 | Setting | Default | What it does |
 | :--- | :--- | :--- |
-| `mode` | `wheel` | `wheel`: adds Custom to the radio wheel. `hotkey`: toggle Custom via `key_toggle`/`pad_toggle`. `radio_off`: plays when the wheel is set to OFF. |
-| `station_name` | `Custom` | Station name shown on the radio wheel. |
-| `station_icon` | `0` | Wheel logo (`0` = default, `1`–`22` = copy logo from another station slot). |
-| `volume` | `35` | Starting volume (`0`–`100`). |
-| `shuffle` | `1` | `1` = shuffle Local Music without repeats before cycling, `0` = folder order. |
-| `pause_when_unfocused` | `1` | `1` = pause when switching away from the game window. |
-| `play_outside_car` | `1` | `1` = keep playing and fade with distance when exiting the car. |
-| `outside_range` | `35` | Maximum audible distance (metres) outside the car. |
-| `outside_volume` | `0.7` | Volume multiplier just outside the car (`0`–`1`). |
-| `show_controls` | `1` | `1` = show the controller hints box in the bottom-left while the wheel is open. |
-| `mute_game_radio` | `1` | `1` = mute the car's underlying radio while Custom plays. |
-| `silence_clone` | `1` | `1` = silence cloned game tracks on Custom so only your music plays. |
-| `song_lines` | `1` | `1` = display song title & artist on the wheel's song lines (requires `custom_text=1`). |
-| `show_song` | `1` | `1` = format station name using `wheel_text` while playing. |
-| `wheel_text` | `"{station}"` | Wheel label template (`{station}`, `{source}`, `{title}`, `{artist}`, `{album}`, `{song}`, `~n~`). |
-| `song_max_chars` | `40` | Max characters before truncating with `...` (`0` = unlimited). |
-| `custom_text` | `1` | `1` = custom station/song text hooks (`0` = safe fallback mode). |
+| `mode` | `wheel` | `wheel`: Custom is a station on the radio wheel. `hotkey`: no wheel entry, switch Custom on/off with the toggle key/button. `radio_off`: Custom plays whenever the radio wheel is set to OFF. |
+| `station_name` | `Custom` | The name shown on the radio wheel. |
+| `station_icon` | `0` | Logo on the wheel. `0` = default, `1`-`22` = use the logo of that wheel station (copied, that station keeps its own). The numbers follow the game's internal station order, so try a few. |
+| `volume` | `35` | Starting volume, `0`-`100`. |
+| `shuffle` | `1` | `1` = play Local Music in random order (each song once before any repeats), `0` = folder order. |
+| `pause_when_unfocused` | `1` | `1` = pause when you switch away from the game window. |
+| `play_outside_car` | `1` | `1` = Custom stays on after you get out of the car and fades with distance. |
+| `outside_range` | `35` | How far away (metres) Custom can still be heard from the car. |
+| `outside_volume` | `0.7` | Volume just outside the car, `0`-`1`. |
+| `show_controls` | `1` | `1` = show the controls box in the bottom-left corner while the radio wheel is open. |
+| `mute_game_radio` | `1` | `1` = turn the car's own radio volume down while Custom plays. Not needed in `wheel` mode, since Custom has no songs of its own; set `0` if a car's radio ever stays quieter than usual. |
+| `silence_clone` | `1` | `1` = Custom has no game songs of its own, so only your music plays. Leave on. |
+| `song_lines` | `1` | `1` = show the song title and artist on the radio wheel's own song lines (the smaller text under the station name), like the game's stations. Needs `custom_text=1`. |
+| `show_song` | `1` | `1` = also put the song in Custom's name on the wheel, as `wheel_text` says. Needs `custom_text=1`. |
+| `wheel_text` | `"{station}"` | Custom's name on the wheel while a song plays. `{station}` = `station_name`, `{source}` = active source, `{title}` / `{artist}` / `{album}` = track metadata, `{song}` = `Artist - Title`, `~n~` starts a new line. With `song_lines=0`, try `"{station} \| {song}"` or `"{station}~n~{title}~n~{artist}"`. |
+| `song_max_chars` | `40` | Longest title, artist or song on the wheel, in characters; longer names end in `...`. `0` = no limit. |
+| `custom_text` | `1` | `1` = Custom has its own name. `0` = safe mode: Custom shows a hidden station's name instead (use only if the game has trouble loading). |
 
-### Radio Wheel HUD
-
-| Setting | Default | What it does |
-| :--- | :--- | :--- |
-| `song_bar` | `1` | `1` = show the progress bar under song info while the wheel is open. |
-| `bar_x`, `bar_y` | `0.4490`, `0.2800` | Progress bar position (fraction of game window). |
-| `bar_width`, `bar_height` | `0.0940`, `0.0042` | Progress bar dimensions (fraction of game window). |
-| `bar_text` | `0.0190` | Timestamp font height (fraction of window height). |
-| `bar_color` | `FF8C00` | Bar color in `RRGGBB` or `RRGGBBAA`. |
-| `wheel_volume` | `1` | `1` = adjust volume with `Y` / `B` while the wheel is open. |
-| `pad_wheel_vol_up`, `pad_wheel_vol_down` | `Y`, `B` | Controller buttons for wheel volume (avoid `A`). |
-| `volume_step` | `5` | Volume increment per press. |
-| `game_radio_volume` | `100` | Starting volume for vanilla stations (`0`–`100`). |
-| `vol_bar_height` | `0.085` | Vertical volume bar height. |
-| `vol_bar_seconds` | `2` | Seconds before the volume bar fades out. |
-
-### Music Sources: KittyTune, Spotify & YouTube
+### Radio wheel
 
 | Setting | Default | What it does |
 | :--- | :--- | :--- |
-| `kittytune` | `1` | `1` = enable the **KittyTune** source on Custom. |
-| `kittytune_launch` | `1` | `1` = auto-launch KittyTune when selected and not running. |
-| `kittytune_path` | *(empty)* | Optional full path to `KittyTune.exe` (useful for portable ZIP installs). |
+| `song_bar` | `1` | `1` = show the progress bar under the song info while the wheel is open. |
+| `bar_x`, `bar_y` | `0.4490`, `0.2800` | Where the progress bar starts, as a fraction of the game window (`0.5` = middle). |
+| `bar_width`, `bar_height` | `0.0940`, `0.0042` | Size of the progress bar, as a fraction of the game window. |
+| `bar_text` | `0.0190` | Height of the times next to the bar, as a fraction of the window height. |
+| `bar_color` | `FF8C00` | Colour of the bar, `RRGGBB` (or `RRGGBBAA`). |
+| `wheel_volume` | `1` | `1` = Y / B change the volume while the radio wheel is open. |
+| `pad_wheel_vol_up`, `pad_wheel_vol_down` | `Y`, `B` | The volume buttons on the wheel. Avoid `A` (the game's "Turn Off"). |
+| `volume_step` | `5` | How much each press changes the volume. |
+| `game_radio_volume` | `100` | Starting volume of the game's radio stations, `0`-`100`. |
+| `vol_bar_height` | `0.085` | Height of the volume bar, as a fraction of the window height. |
+| `vol_bar_seconds` | `2` | How long the volume bar stays after the last press before it fades. |
+
+### Music sources, YouTube, Spotify and KittyTune
+
+| Setting | Default | What it does |
+| :--- | :--- | :--- |
+| `pad_wheel_source` | `X` | Next music source while the radio wheel is open on Custom. |
+| `pad_next_source`, `pad_prev_source` | (empty) | Controller combos to switch source at any time, e.g. `LB+RIGHT`. |
+| `key_next_source`, `key_prev_source` | `PGDN`, `PGUP` | Keyboard keys to switch source. |
+| `youtube_auto_download` | `1` | `1` = download yt-dlp, deno and ffmpeg when needed. `0` = put `yt-dlp.exe`, `deno.exe` and `ffmpeg.exe` in the `tools` folder yourself. |
+| `youtube_auto_update` | `1` | `1` = update yt-dlp at each start. |
+| `youtube_cache_mb` | `2048` | Size of the YouTube song cache in MB (`0` = no cache). |
+| `spotify` | `1` | `1` = add the Spotify source. |
+| `spotify_player` | `auto` | `auto` = the desktop app if it's open, else a browser. `app` or `browser` to use only one. |
+| `spotify_launch` | `1` | `1` = start the Spotify app when you pick the source and no player is open. |
+| `kittytune` | `1` | `1` = add the KittyTune source on Custom. |
+| `kittytune_launch` | `1` | `1` = start KittyTune when you pick the KittyTune source and it is not running. |
+| `kittytune_path` | (empty) | Optional full path to `KittyTune.exe` (useful for portable ZIP installs). |
 | `kittytune_keep_focus` | `1` | `1` = minimize auto-launched KittyTune once a track is ready so GTA keeps focus. |
-| `spotify` | `1` | `1` = enable the **Spotify** source on Custom. |
-| `spotify_player` | `auto` | `auto` (desktop app first, else browser), `app`, or `browser`. |
-| `spotify_launch` | `1` | `1` = auto-launch Spotify desktop app if no player is open. |
-| `pad_wheel_source` | `X` | Controller button to cycle music sources while on Custom. |
-| `pad_next_source`, `pad_prev_source` | *(empty)* | Optional controller combos to switch sources at any time. |
-| `key_next_source`, `key_prev_source` | `PGDN`, `PGUP` | Keyboard keys to switch sources. |
-| `youtube_auto_download` | `1` | `1` = auto-download `yt-dlp`, `deno`, and `ffmpeg` into `tools\`. |
-| `youtube_auto_update` | `1` | `1` = keep `yt-dlp` updated at startup. |
-| `youtube_cache_mb` | `2048` | Max YouTube audio cache size in MB (`0` = disabled). |
 
-### Scrubbing, Keyboard & Controller
+### Scrubbing
+
+| Setting | Default | What it does |
+| :--- | :--- | :--- |
+| `pad_scrub_hold` | `LEFT` | Button to hold while pressing RT / LT to scrub. |
+| `scrub_step_seconds` | `5` | Seconds per step at full trigger press (a half press is always 1 second). |
+| `key_scrub_fwd`, `key_scrub_back` | (empty) | Keyboard keys for scrubbing (held keys repeat), e.g. `0x27` / `0x25` for the arrow keys. |
+
+### Keyboard
+
+Values: `F1`-`F12`, `PGUP`, `PGDN`, `HOME`, `END`, `INSERT`, `DELETE`, `PAUSE`, `NUMPLUS`, `NUMMINUS`,
+a letter or digit, `[` `]` `-` `=` `,`, or a key code like `0x77`. Leave empty to turn a key off.
 
 | Setting | Default | Action |
 | :--- | :--- | :--- |
-| `pad_scrub_hold` | `LEFT` | Button held while pressing `RT` / `LT` to scrub |
-| `scrub_step_seconds` | `5` | Seconds jumped on full trigger press (half press = `1` s) |
-| `key_scrub_fwd`, `key_scrub_back` | *(empty)* | Optional keyboard scrub keys (e.g. `0x27` / `0x25`) |
-| `key_next_track`, `key_prev_track` | `END`, `HOME` | Next / Previous track |
-| `key_pause`, `key_toggle` | `PAUSE`, `F8` | Pause/Play and Hotkey-mode toggle |
-| `key_vol_up`, `key_vol_down` | `]`, `[` | Custom volume up / down |
-| `key_shuffle` | *(empty)* | Toggle shuffle |
-| `pad_next_track`, `pad_prev_track`, `pad_pause` | `RB+A`, `RB+B`, `RB+X` | Controller playback combos |
-| `pad_vol_up`, `pad_vol_down`, `pad_shuffle`, `pad_toggle` | *(empty)* | Optional controller volume / shuffle / toggle combos |
+| `key_next_track` | `END` | Next song |
+| `key_prev_track` | `HOME` | Previous song |
+| `key_pause` | `PAUSE` | Pause / play |
+| `key_vol_up` | `]` | Volume up |
+| `key_vol_down` | `[` | Volume down |
+| `key_shuffle` | (empty) | Shuffle on / off |
+| `key_toggle` | `F8` | Custom on / off (mainly for `hotkey` mode) |
+
+### Controller (Xbox / XInput)
+
+Values: buttons joined with `+`: `RB` `LB` `A` `B` `X` `Y` `UP` `DOWN` `LEFT` `RIGHT` `BACK` `START` `LS` `RS`
+(for example `RB+A` or `LB+UP`). Leave empty to turn a button combo off.
+
+| Setting | Default | Action |
+| :--- | :--- | :--- |
+| `pad_next_track` | `RB+A` | Next song |
+| `pad_prev_track` | `RB+B` | Previous song |
+| `pad_pause` | `RB+X` | Pause / play |
+| `pad_vol_up` | (empty) | Volume up |
+| `pad_vol_down` | (empty) | Volume down |
+| `pad_shuffle` | (empty) | Shuffle on / off |
+| `pad_toggle` | (empty) | Custom on / off (mainly for `hotkey` mode) |
 
 ---
 
-## 🛠️ Troubleshooting
+## Files the mod writes
 
-- **KittyTune or Spotify isn't picked up** (`radio.log` reports `0x80070422`, or no media card appears in Windows Quick Settings when playing):
-  Windows' **Now Playing Session Manager** service (`NPSMSvc`) was likely disabled by a Windows debloat script. In an **Administrator Command Prompt**, run:
-  ```bat
-  reg add "HKLM\SYSTEM\CurrentControlSet\Services\NPSMSvc" /v Start /t REG_DWORD /d 3 /f
-  ```
-  Repeat for the per-user service copy listed in `radio.log` (e.g. `NPSMSvc_xxxxx`), then **restart Windows**. (`3` = Manual, Windows' default.)
-- **KittyTune doesn't auto-launch when picking the KittyTune source:**
-  Verify `kittytune_launch=1` in `radio.ini` and check that KittyTune Desktop is installed (registering `kittytune://` under `HKCU\Software\Classes\kittytune` or located in `%LOCALAPPDATA%\KittyTune\KittyTune.exe`, `%LOCALAPPDATA%\Programs\KittyTune\KittyTune.exe`, or `%ProgramFiles%\KittyTune\KittyTune.exe`). You can also start KittyTune manually (including via `./gradlew run`) and the mod will attach immediately.
-- **KittyTune runs via `./gradlew run` and volume doesn't change:**
-  Make sure your Windows audio session is running under `KittyTune.exe`, `java.exe`, or `javaw.exe` (all three are targeted by `mixer_names()`), and check `plugins\gta6-custom-radio\radio.log` for WASAPI/SMTC diagnostics.
-- **Custom isn't on the wheel:** Exit and re-enter the vehicle; check `wheel:` lines in `radio.log`.
-- **Game hangs on a black loading screen:** Set `custom_text=0` in `radio.ini`.
-- **Progress bar doesn't appear:** Ensure `enable_overlay = true` is set in `vise.ini`.
-- **Saves:** Switches back cleanly in most cases; to be completely safe, switch to a vanilla station before saving.
+- `plugins\gta6-custom-radio\radio.log`: what the mod did this session (also mirrored into VISE's `vise.log`).
+  Include it when reporting a problem.
+- `plugins\gta6-custom-radio\state.ini`: remembers whether your last station was Custom, and Custom's
+  last music source. Safe to delete.
+- `plugins\gta6-custom-radio\youtube.txt`: your YouTube links.
+- `plugins\gta6-custom-radio\tools\`: yt-dlp, deno and ffmpeg (only if you use YouTube).
+- `plugins\gta6-custom-radio\cache\`: YouTube songs kept after their first play. Safe to delete at any time.
+
+## Troubleshooting
+
+- **Custom isn't on the wheel:** get out of the car and back in. Check `radio.log` for lines starting with `wheel:`.
+- **The game stays on a black screen while loading:** set `custom_text=0` in `radio.ini`.
+- **No music:** make sure `music\` has supported files (the first line of `radio.log` says how many were found).
+- **A song plays under your music:** check that `silence_clone=1`.
+- **The progress bar doesn't show:** check that `vise.ini` has `enable_overlay = true`. If it shows in the
+  wrong place, move it with `bar_x` and `bar_y`.
+- **YouTube doesn't play:** read the lines starting with `youtube:` in `radio.log`. Downloading the tools
+  needs an internet connection the first time; if a song can't be found, yt-dlp may need an update
+  (keep `youtube_auto_update=1`).
+- **Spotify or KittyTune isn't picked up** (`radio.log` says `0x80070422`, or no media box appears in quick settings when
+  playing): Windows' **Now Playing Session Manager** service (`NPSMSvc`) is disabled, often by a
+  "debloat" tool. In an administrator Command Prompt run
+  `reg add "HKLM\SYSTEM\CurrentControlSet\Services\NPSMSvc" /v Start /t REG_DWORD /d 3 /f`, and the same for
+  the per-user copy named in `radio.log` (`NPSMSvc_` followed by letters and numbers), then restart the PC.
+  `3` is Windows' normal setting (Manual).
+- **KittyTune doesn't auto-launch:** make sure KittyTune Desktop is installed (registering `kittytune://` or placed in
+  `%LOCALAPPDATA%\KittyTune\KittyTune.exe`, `%LOCALAPPDATA%\Programs\KittyTune\KittyTune.exe`, or
+  `%ProgramFiles%\KittyTune\KittyTune.exe`), or set `kittytune_path=` in `radio.ini` for portable builds.
+- **Saves:** with the mod installed, a save made on Custom usually loads back onto Custom; if not, pick it on
+  the wheel. Without the mod, the game most likely just picks a normal station for that car. To be safe,
+  switch to a normal station before saving.
+
+## Technical notes
+
+- No game files are modified. The mod runs entirely in memory through VISE.
+- It hooks five game functions: the text lookup, the audio data lookup, the two functions the radio wheel
+  asks for a station's song and artist text, and the function that turns the volume settings into the audio
+  mixer's levels (only the radio's level is changed, and only while you've turned the game stations down).
+  The others only answer for Custom and hand every other request straight back to the game.
+- The progress and volume bars are drawn through VISE's in-game overlay. VISE hands that overlay to the
+  first plugin by file name that asks for it, which is this one; the mod passes it straight on, so other
+  plugins that draw with it (for example `speedometer.asi`) and `.luau` scripts keep working.
+  Without the overlay it falls back to its own click-through window on top of the game.
+- Spotify and KittyTune are controlled through Windows' media controls (SMTC) and WASAPI `ISimpleAudioVolume`.
+  When the game runner doesn't allow those inside the game, the mod runs that part in a small helper
+  (`rundll32` with the plugin file) that ends with the game.
+- YouTube: yt-dlp finds each song's audio, ffmpeg decodes it, and the mod plays it like your own files.
+  The tools are downloaded from their official releases, not shipped with the mod.
+- Custom is a copy of a station in the mod's own memory, with its songs removed. The game's real stations
+  aren't modified.
+- Built for GTA VI 1.0.2.1 only. If the game functions aren't where the mod expects, it turns those
+  parts off and says so in `radio.log`.
 
 ---
 
-## 🔧 Technical Notes & Building from Source
+## Building from source
 
-- **Zero game file edits:** Everything runs in memory via VISE hooks (`text`, `audio data`, `song/artist wheel lines`, and `radio mixer volume`).
-- **Windows SMTC + WASAPI bridge:** Both KittyTune and Spotify use Windows' System Media Transport Controls (`GlobalSystemMediaTransportControlsSessionManager`) and WASAPI `ISimpleAudioVolume`. When a game runner blocks WinRT calls inside the game process, the mod automatically spawns a lightweight `rundll32.exe` (`SpotifyHelperW`) subprocess synced via shared memory that exits cleanly with the game.
-- **Building & Testing:**
-  - **Windows plugin (Visual Studio 2022, CMake 3.24+):**
-    ```powershell
-    git clone https://github.com/letilav0/VISE vise-sdk-src
-    cmake -S . -B build -A x64 -DVISE_ROOT=vise-sdk-src
-    cmake --build build --config Release
-    ctest --test-dir build -C Release --output-on-failure
-    ```
-    Output plugin: `build\modules\Release\gta6-custom-radio.asi`.
-  - **Portable unit tests (Linux / Windows, no VISE SDK required):**
-    ```bash
-    cmake -S . -B build/tests -DCMAKE_BUILD_TYPE=Release
-    cmake --build build/tests --parallel
-    ctest --test-dir build/tests --output-on-failure
-    ```
-  - GitHub Actions (`.github/workflows/build.yml`) runs both `ubuntu-latest` unit tests and `windows-latest` MSVC `.asi` + `ctest` + release packaging automatically.
+The plugin is a VISE C++ plugin built with CMake and MSVC (Windows, x64). The GitHub Actions workflow in
+`.github/workflows/build.yml` builds it on every push and runs unit + Windows SMTC integration tests.
+When `VERSION` changes on `main`, it publishes a release (`v` + VERSION) with the zip. A commit message containing
+`[republish]` replaces the release of the current version.
+
+To build locally (Visual Studio 2022, CMake 3.24+):
+
+```
+git clone https://github.com/letilav0/VISE vise-sdk-src
+cmake -S . -B build -A x64 -DVISE_ROOT=vise-sdk-src
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+```
+
+The plugin ends up in `build\modules\Release\gta6-custom-radio.asi`.
+
+To run the portable C++ unit tests without the VISE SDK (Linux or Windows):
+
+```
+cmake -S . -B build/tests
+cmake --build build/tests --parallel
+ctest --test-dir build/tests --output-on-failure
+```
 
 | Folder | Contents |
 | :--- | :--- |
-| `src/` | Plugin core, config parser, SMTC/WASAPI controller, radio engine, YouTube & overlay HUD |
-| `tests/` | Automated CTest unit tests for `radio.ini` config, SMTC/WASAPI/launch logic, and audio tags |
-| `third_party/` | `dr_mp3`, `dr_flac`, `dr_wav` (David Reid) and `stb_vorbis` (Sean Barrett) |
-| `package/` | Release zip payload (`radio.ini`, `README.txt`) |
+| `src/` | The plugin: music player, SMTC/WASAPI controller, radio-wheel station, text and audio-data hooks, settings |
+| `tests/` | Unit tests (`test_config`, `test_smtc_logic`, `test_tags`) and Windows SMTC/registry integration test (`test_windows_kittytune`) |
+| `third_party/` | dr_mp3, dr_flac, dr_wav (David Reid) and stb_vorbis (Sean Barrett), public domain / MIT-0, as shipped with GTA6-FM |
+| `package/` | The files that go into the release zip next to the built plugin |
 
----
-
-## 🙌 Credits & Contributors
-
-This project builds on the awesome work of the GTA VI modding community:
-
-| Contributor | Contribution |
-| :--- | :--- |
-| **[kunaiss](https://github.com/kunaiss)** | **[GTA6 Custom Radio](https://github.com/kunaiss/GTA-6-Custom-Radio-Station)**: original PC/VISE port, Spotify/YouTube sources, wheel overlay HUD |
-| **[mastersword64](https://github.com/mastersword64)** | **[GTA6-FM](https://github.com/mastersword64/GTA6-FM)**: original PS5 mod, radio-wheel approach, and music player design |
-| **[letilav0](https://github.com/letilav0)** | **[VISE](https://github.com/letilav0/VISE)**: the script extender and C++ SDK |
-| **[gcardoso93](https://github.com/gcardoso93)** | Song title & artist on the radio wheel and save-load crash fix |
-| **[alan7383](https://github.com/alan7383)** | **[KittyTune Desktop](https://github.com/alan7383/KittyTuneDesktop)** integration (SMTC, WASAPI mixer/distance fade, auto-launch, CI tests) |
-
-*The original GTA6-FM is provided as-is for educational and personal use.*
+The original GTA6-FM is provided as-is for educational and personal use.
