@@ -95,8 +95,8 @@ const char kDefaultIni[] =
     "; Needs custom_text=1.\n"
     "show_song=1\n"
     "; Custom's name on the wheel while a song plays. {station} = station_name,\n"
-    "; {title} / {artist} = from the file's tags, {song} = Artist - Title. ~n~ = new line.\n"
-    "; With song_lines=0, try wheel_text=\"{station} | {song}\" or \"{station}~n~{title}~n~{artist}\"\n"
+    "; {title} / {artist} / {album} = track metadata, {song} = Artist - Title, {source} = active music source.\n"
+    "; ~n~ = new line. With song_lines=0, try wheel_text=\"{station} | {song}\" or \"{station}~n~{title}~n~{artist}\"\n"
     "wheel_text=\"{station}\"\n"
     "; longest title / artist / song on the wheel, in characters (0 = no limit)\n"
     "song_max_chars=40\n"
@@ -187,10 +187,14 @@ const char kDefaultIni[] =
     "spotify_launch=1\n"
     ";\n"
     "; KittyTune: a \"KittyTune\" music source on Custom that steers KittyTune Desktop\n"
-    "; (play / pause, next, previous, scrubbing, song info, volume) through Windows' media controls.\n"
+    "; (play / pause, next, previous, scrubbing, shuffle, song info, volume) through Windows' media controls.\n"
     "kittytune=1\n"
     "; 1 = start KittyTune when you pick the KittyTune source and it is not running\n"
-    "kittytune_launch=1\n";
+    "kittytune_launch=1\n"
+    "; optional full path to KittyTune.exe for portable installs (empty = auto-detect via kittytune:// and standard folders)\n"
+    "kittytune_path=\n"
+    "; 1 = minimize auto-launched KittyTune once a track is ready so GTA keeps window focus\n"
+    "kittytune_keep_focus=1\n";
 
 std::string trim(std::string s)
 {
@@ -298,6 +302,10 @@ Config load_config_from_string(const std::string& text)
         else if (k == "SPOTIFY_LAUNCH") c.spotify_launch = std::atoi(v.c_str()) != 0;
         else if (k == "KITTYTUNE") c.kittytune = std::atoi(v.c_str()) != 0;
         else if (k == "KITTYTUNE_LAUNCH") c.kittytune_launch = std::atoi(v.c_str()) != 0;
+        else if (k == "KITTYTUNE_PATH") {
+            c.kittytune_path = v.size() >= 2 && v.front() == '"' && v.back() == '"' ? v.substr(1, v.size() - 2) : v;
+        }
+        else if (k == "KITTYTUNE_KEEP_FOCUS") c.kittytune_keep_focus = std::atoi(v.c_str()) != 0;
         else if (k == "YOUTUBE_AUTO_DOWNLOAD") c.yt_auto_download = std::atoi(v.c_str()) != 0;
         else if (k == "YOUTUBE_AUTO_UPDATE") c.yt_auto_update = std::atoi(v.c_str()) != 0;
         else if (k == "YOUTUBE_CACHE_MB") c.yt_cache_mb = std::atoi(v.c_str());
@@ -380,19 +388,21 @@ std::string cut_text(std::string s, int max_chars)
 }
 
 std::string wheel_label(const Config& cfg, const std::string& np_text, const std::string& np_title,
-                        const std::string& np_artist)
+                        const std::string& np_artist, const std::string& np_album, const std::string& np_source)
 {
     const std::string name = cfg.station_name.empty() ? std::string("Custom") : cfg.station_name;
     if (np_text.empty() || cfg.wheel_text.empty()) return name;
     std::string out = cfg.wheel_text;
     replace_all(out, "{station}", name);
+    replace_all(out, "{source}", cut_text(np_source, cfg.song_max_chars));
     replace_all(out, "{title}", cut_text(np_title, cfg.song_max_chars));
     replace_all(out, "{artist}", cut_text(np_artist, cfg.song_max_chars));
+    replace_all(out, "{album}", cut_text(np_album, cfg.song_max_chars));
     replace_all(out, "{song}", cut_text(np_text, cfg.song_max_chars));
-    // A file without an artist leaves a separator or line break dangling at the end: drop it.
+    // Missing metadata (e.g. empty artist or album) leaves trailing separators or line breaks: drop them.
     for (bool changed = true; changed;) {
         changed = false;
-        while (!out.empty() && (out.back() == ' ' || out.back() == '|' || out.back() == '-')) {
+        while (!out.empty() && (out.back() == ' ' || out.back() == '|' || out.back() == '-' || out.back() == '/')) {
             out.pop_back();
             changed = true;
         }

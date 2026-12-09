@@ -186,12 +186,14 @@ KittyTune Desktop directly from the game: play / pause, next / previous, scrubbi
 and artist, the progress bar on the wheel, WASAPI volume (Y / B or ] / [), and the distance
 fade when you get out of the car.
 
-- Auto-launch: if KittyTune isn't running when you pick the KittyTune source (and
-  kittytune_launch=1), the mod launches it automatically via the kittytune:// protocol or
-  standard install folders (%LOCALAPPDATA%\KittyTune\KittyTune.exe,
-  %LOCALAPPDATA%\Programs\KittyTune\KittyTune.exe, %ProgramFiles%\KittyTune\KittyTune.exe).
-- Volume & dev runs: Windows volume mixing targets KittyTune.exe as well as java.exe and
-  javaw.exe (so running KittyTune via ./gradlew run works too).
+- Auto-launch & focus guard: if KittyTune isn't running when you pick the KittyTune source
+  (and kittytune_launch=1), the mod checks kittytune_path, HKCU\Software\Classes\kittytune
+  (kittytune://), and standard install folders (%LOCALAPPDATA%\KittyTune\KittyTune.exe,
+  %LOCALAPPDATA%\Programs\KittyTune\KittyTune.exe, %ProgramFiles%\KittyTune\KittyTune.exe)
+  and launches it automatically — minimizing it once ready when kittytune_keep_focus=1.
+  If KittyTune is already running with no track active, it prompts "Start a track in KittyTune".
+- Volume & dev runs: Windows volume mixing targets KittyTune's SMTC window PID first (falling
+  back to KittyTune.exe, java.exe, and javaw.exe so ./gradlew run works cleanly).
 - Leaving the KittyTune source, switching to another station, or turning the radio off pauses
   KittyTune and restores its normal Windows mixer volume.
 - Like Spotify, KittyTune uses Windows' media controls (SMTC): when KittyTune plays, the media
@@ -258,8 +260,9 @@ General
       Needs custom_text=1.
 
   wheel_text   (default: "{station}")
-      Custom's name on the wheel while a song plays. {station} = station_name, {title} and
-      {artist} come from the file's tags, {song} = Artist - Title, ~n~ starts a new line.
+      Custom's name on the wheel while a song plays. {station} = station_name, {source} =
+      active source, {title}, {artist} and {album} come from track metadata, {song} =
+      Artist - Title, ~n~ starts a new line.
       With song_lines=0, try "{station} | {song}" or "{station}~n~{title}~n~{artist}".
 
   song_max_chars   (default: 40)
@@ -342,6 +345,12 @@ Music sources, YouTube, Spotify and KittyTune
 
   kittytune_launch   (default: 1)
       1 = start KittyTune when you pick the KittyTune source and it is not running.
+
+  kittytune_path   (default: empty)
+      Optional full path to KittyTune.exe (helpful for portable ZIP installs).
+
+  kittytune_keep_focus   (default: 1)
+      1 = minimize auto-launched KittyTune once a track is ready so GTA keeps focus.
 
 Scrubbing
 ~~~~~~~~~

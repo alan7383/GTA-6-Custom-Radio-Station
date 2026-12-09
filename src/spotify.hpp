@@ -13,15 +13,18 @@ namespace fm {
 using LogFn = void (*)(const char* fmt, ...);
 
 struct SpotifyConfig {
-    std::string player = "auto";   // auto | app | browser (Spotify)
-    bool launch = true;            // start the Spotify app if no player is open
-    bool kittytune_launch = true;  // start KittyTune if it is not running
+    std::string player = "auto";      // auto | app | browser (Spotify)
+    bool launch = true;               // start the Spotify app if no player is open
+    bool kittytune_launch = true;     // start KittyTune if it is not running
+    std::string kittytune_path;       // optional custom path to KittyTune.exe
+    bool kittytune_keep_focus = true; // minimize auto-launched KittyTune once ready so GTA keeps focus
 };
 
 struct SpotifyState {
     bool found = false;            // a player session is open
+    bool player_running = false;   // player process/window is running even without an active SMTC session
     bool playing = false;
-    std::string title, artist;
+    std::string title, artist, album;
     double pos_s = 0, len_s = 0;
     unsigned song_id = 0;          // changes with every new song
     SmtcTarget state_target = SmtcTarget::None;

@@ -93,6 +93,8 @@ struct Config {
     bool spotify_launch = true;
     bool kittytune = true;                // "KittyTune" source on Custom
     bool kittytune_launch = true;
+    std::string kittytune_path;           // optional custom path to KittyTune.exe (portable installs)
+    bool kittytune_keep_focus = true;     // minimize auto-launched KittyTune once ready so GTA keeps focus
 };
 
 extern const char kDefaultIni[];
@@ -105,6 +107,7 @@ Config load_config_from_string(const std::string& text);
 std::string compute_missing_ini_keys(const std::string& existing_ini, const char* default_ini = kDefaultIni);
 std::string cut_text(std::string s, int max_chars);
 std::string wheel_label(const Config& cfg, const std::string& np_text, const std::string& np_title,
-                        const std::string& np_artist);
+                        const std::string& np_artist, const std::string& np_album = {},
+                        const std::string& np_source = {});
 
 } // namespace fm

@@ -566,7 +566,7 @@ void VISE_CALL on_tick(void*, double dt)
             g_song_seq = seq;
             const fm::NowPlaying np = g_engine.now_playing();
             if (g_cfg.show_song) {
-                const std::string label = fm::wheel_label(g_cfg, np.text, np.title, np.artist);
+                const std::string label = fm::wheel_label(g_cfg, np.text, np.title, np.artist, np.album, np.source);
                 const bool ok = fm::text_hook_set(label);
                 if (!g_song_logged || !ok) {
                     logf("custom-radio: wheel label %s \"%s\"", ok ? "now shows songs, e.g." : "could not be set to", label.c_str());
@@ -840,7 +840,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 {
     const vise::Host api(host);
     if (const auto status = api.check(); status != VISE_OK) return status;
-    if (const auto status = vise::fill_info(info, "gta6-custom-radio", "1.3.0", "based on GTA6-FM by mastersword64"); status != VISE_OK)
+    if (const auto status = vise::fill_info(info, "gta6-custom-radio", "1.3.1", "based on GTA6-FM by mastersword64"); status != VISE_OK)
         return status;
     g_host = api;
 
@@ -931,6 +931,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         sc.player = g_cfg.spotify_player;
         sc.launch = g_cfg.spotify_launch;
         sc.kittytune_launch = g_cfg.kittytune_launch;
+        sc.kittytune_path = g_cfg.kittytune_path;
+        sc.kittytune_keep_focus = g_cfg.kittytune_keep_focus;
         fm::spotify_start(&logf, sc);
     }
     if (!yt_urls.empty()) {

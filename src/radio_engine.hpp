@@ -30,6 +30,8 @@ struct NowPlaying {
     std::string text;     // "Artist - Title" (or the title / file name / stream title alone)
     std::string title;    // song title alone
     std::string artist;   // empty when the file has no artist tag
+    std::string album;    // album name when provided (SMTC)
+    std::string source;   // active music source name (Local Music, Spotify, KittyTune, YouTube...)
     double pos_s = 0, len_s = 0;   // position / length of the current song in seconds (0 = unknown)
 };
 
@@ -64,7 +66,8 @@ public:
 
 private:
     void worker();
-    void publish_title(const std::string& text, const std::string& song, const std::string& artist);
+    void publish_title(const std::string& text, const std::string& song, const std::string& artist,
+                       const std::string& album = {}, const std::string& source = {});
 
     mutable std::mutex title_mx_;
     NowPlaying np_;

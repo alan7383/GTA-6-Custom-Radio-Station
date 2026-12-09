@@ -1,6 +1,13 @@
 GTA6 Custom Radio adds your own **Custom** station to GTA VI's radio wheel (PC, game version 1.0.2.1, VISE).
 Play your own music (MP3, FLAC, WAV, OGG), YouTube / YouTube Music playlists, Spotify, or **KittyTune Desktop** on it.
 
+### New in 1.3.1
+- **KittyTune Desktop parity & polish (without modifying KittyTune):**
+  - **Shuffle & buffering sync:** forwards `key_shuffle` / `pad_shuffle` commands to SMTC sources including KittyTune (`is_smtc`), and gently retries `TryPlayAsync` during initial HLS / Widevine buffering.
+  - **Surgical WASAPI PID targeting:** detects KittyTune's exact SMTC window PID first (so running `./gradlew run` via `java.exe` / `javaw.exe` never adjusts volume on unrelated Java apps).
+  - **Smart auto-launch & focus protection (`kittytune_keep_focus=1`, `kittytune_path=`):** checks if KittyTune is already running before launching (avoiding focus-stealing `kittytune://` window raises when already open without a track), supports custom `kittytune_path=` for portable ZIP installs, and automatically minimizes auto-launched KittyTune once playback is ready so GTA VI keeps focus.
+  - **Speed DSP timeline & safe text:** interpolates SMTC progress and scrubbing using `PlaybackRate` (for KittyTune's speed/Nightcore/Slowed+Reverb effects), sanitizes `~` in SMTC metadata, and adds `{album}` + `{source}` placeholders to `wheel_text`.
+
 ### New in 1.3.0
 - **KittyTune Desktop integration:** pick the **KittyTune** source on Custom (`X` on the radio wheel) to steer [KittyTune Desktop](https://github.com/alan7383/KittyTuneDesktop) straight from GTA VI:
   - **Windows SMTC (`KittyTune.KittyTune`):** live song title & artist on the radio wheel, full track timeline/progress bar, play/pause, next/previous track, and scrubbing/seek.

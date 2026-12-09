@@ -81,6 +81,8 @@ void test_defaults()
     CHECK(cfg.spotify_launch == true);
     CHECK(cfg.kittytune == true);
     CHECK(cfg.kittytune_launch == true);
+    CHECK(cfg.kittytune_path.empty());
+    CHECK(cfg.kittytune_keep_focus == true);
 }
 
 void test_default_ini_matches_defaults()
@@ -146,10 +148,14 @@ void test_default_ini_matches_defaults()
     CHECK(parsed.spotify_launch == def.spotify_launch);
     CHECK(parsed.kittytune == def.kittytune);
     CHECK(parsed.kittytune_launch == def.kittytune_launch);
+    CHECK(parsed.kittytune_path == def.kittytune_path);
+    CHECK(parsed.kittytune_keep_focus == def.kittytune_keep_focus);
 
     const std::string def_str(fm::kDefaultIni);
     CHECK(def_str.find("\nkittytune=1\n") != std::string::npos);
     CHECK(def_str.find("\nkittytune_launch=1\n") != std::string::npos);
+    CHECK(def_str.find("\nkittytune_path=\n") != std::string::npos);
+    CHECK(def_str.find("\nkittytune_keep_focus=1\n") != std::string::npos);
 }
 
 void test_parse_ini_overrides_and_formatting()
@@ -163,6 +169,8 @@ void test_parse_ini_overrides_and_formatting()
         "station_name = Vice FM\r\n"
         "kittytune = 0\r\n"
         "kittytune_launch = 0\r\n"
+        "kittytune_path = \"D:\\Portable\\KittyTune\\KittyTune.exe\"\r\n"
+        "kittytune_keep_focus = 0\r\n"
         "spotify = 0\r\n"
         "spotify_player = Browser\r\n"
         "spotify_launch = 0\r\n"
@@ -184,6 +192,8 @@ void test_parse_ini_overrides_and_formatting()
     CHECK(cfg.station_name == "Vice FM");
     CHECK(cfg.kittytune == false);
     CHECK(cfg.kittytune_launch == false);
+    CHECK(cfg.kittytune_path == "D:\\Portable\\KittyTune\\KittyTune.exe");
+    CHECK(cfg.kittytune_keep_focus == false);
     CHECK(cfg.spotify == false);
     CHECK(cfg.spotify_player == "browser");
     CHECK(cfg.spotify_launch == false);
@@ -202,17 +212,22 @@ void test_parse_ini_overrides_and_formatting()
 
     // Explicitly re-enable kittytune & kittytune_launch + radio_off + RGBA bar_color
     // Also verify unknown keys (such as state.ini's custom_source=KittyTune) are safely ignored.
-    const fm::Config cfg2 = fm::load_config_from_string(
+    const std::string cfg2_src =
         "mode=radio_off\n"
         "custom_source=KittyTune\n"
         "kittytune=1\n"
         "kittytune_launch=1\n"
+        "kittytune_path=C:\\Apps\\KittyTune.exe\n"
+        "kittytune_keep_focus=1\n"
         "bar_color=12345678\n"
-        "game_radio_volume=-5\n");
+        "game_radio_volume=-5\n";
+    const fm::Config cfg2 = fm::load_config_from_string(cfg2_src);
     CHECK(cfg2.radio_off_mode == true);
     CHECK(cfg2.wheel_mode == false);
     CHECK(cfg2.kittytune == true);
     CHECK(cfg2.kittytune_launch == true);
+    CHECK(cfg2.kittytune_path == "C:\\Apps\\KittyTune.exe");
+    CHECK(cfg2.kittytune_keep_focus == true);
     CHECK(cfg2.bar_color == 0x12345678u);
     CHECK(cfg2.game_radio_volume == 0);
 }
@@ -267,26 +282,29 @@ void test_compute_missing_ini_keys()
             if (e == std::string::npos) e = full.size();
             const std::string line = full.substr(pos, e - pos);
             pos = e + 1;
-            if (line.rfind("kittytune=", 0) == 0 || line.rfind("kittytune_launch=", 0) == 0) {
+            if (line.rfind("kittytune=", 0) == 0 || line.rfind("kittytune_launch=", 0) == 0 ||
+                line.rfind("kittytune_path=", 0) == 0 || line.rfind("kittytune_keep_focus=", 0) == 0) {
                 continue;
             }
             v120 += line + "\n";
         }
     }
     const std::string missing = fm::compute_missing_ini_keys(v120);
-    CHECK(missing == "kittytune=1\nkittytune_launch=1\n");
+    CHECK(missing == "kittytune=1\nkittytune_launch=1\nkittytune_path=\nkittytune_keep_focus=1\n");
 
     // Existing lowercase kittytune=0 must NOT be duplicated.
     const std::string with_lower = v120 + "kittytune=0\n";
-    CHECK(fm::compute_missing_ini_keys(with_lower) == "kittytune_launch=1\n");
+    CHECK(fm::compute_missing_ini_keys(with_lower) == "kittytune_launch=1\nkittytune_path=\nkittytune_keep_focus=1\n");
 
-    // Existing uppercase KITTYTUNE=0 and CRLF + BOM must NOT be duplicated.
-    const std::string with_upper_crlf = "\xEF\xBB\xBF" + v120 + "KITTYTUNE=0\r\nKITTYTUNE_LAUNCH=0\r\n";
+    // Existing uppercase keys and CRLF + BOM must NOT be duplicated.
+    const std::string with_upper_crlf = "\xEF\xBB\xBF" + v120 +
+                                        "KITTYTUNE=0\r\nKITTYTUNE_LAUNCH=0\r\nKITTYTUNE_PATH=\r\nKITTYTUNE_KEEP_FOCUS=0\r\n";
     CHECK(fm::compute_missing_ini_keys(with_upper_crlf).empty());
 
     // Commented-out key is NOT considered present.
     const std::string commented = v120 + "; kittytune=0\n";
-    CHECK(fm::compute_missing_ini_keys(commented) == "kittytune=1\nkittytune_launch=1\n");
+    CHECK(fm::compute_missing_ini_keys(commented) ==
+          "kittytune=1\nkittytune_launch=1\nkittytune_path=\nkittytune_keep_focus=1\n");
 }
 
 void test_cut_text_and_wheel_label()
@@ -317,6 +335,14 @@ void test_cut_text_and_wheel_label()
     // Empty artist leaves dangling separator/space which should be stripped if at end
     cfg.wheel_text = "{station}~n~{title}~n~{artist}";
     CHECK(fm::wheel_label(cfg, "Title", "Title", "") == "Custom~n~Title");
+
+    // New {source} and {album} placeholders
+    cfg.station_name = "Custom";
+    cfg.wheel_text = "{station} ({source})~n~{title} - {album}";
+    CHECK(fm::wheel_label(cfg, "Artist - Song", "Song", "Artist", "Night Drive", "KittyTune") ==
+          "Custom (KittyTune)~n~Song - Night Drive");
+    CHECK(fm::wheel_label(cfg, "Artist - Song", "Song", "Artist", "", "KittyTune") ==
+          "Custom (KittyTune)~n~Song");
 
     cfg.station_name = "";
     cfg.wheel_text = "{station}";

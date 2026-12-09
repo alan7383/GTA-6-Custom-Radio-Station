@@ -1,6 +1,8 @@
 // smtc_logic.cpp  --  pure-C++20 SMTC session selection, mixer matching, and launch path logic.
 #include "smtc_logic.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <unordered_set>
 
 namespace fm {
@@ -40,6 +42,16 @@ std::wstring smtc_lower(std::wstring s)
 bool is_kittytune_aumid(const std::wstring& aumid)
 {
     return smtc_lower(aumid) == L"kittytune.kittytune";
+}
+
+bool is_kittytune_process_name(const std::wstring& exe_name)
+{
+    std::wstring base = smtc_lower(trim_ws(exe_name));
+    const size_t slash = base.find_last_of(L"\\/");
+    if (slash != std::wstring::npos) {
+        base = base.substr(slash + 1);
+    }
+    return base == L"kittytune.exe";
 }
 
 bool is_spotify_aumid(const std::wstring& aumid)
@@ -138,6 +150,7 @@ std::vector<std::wstring> kittytune_exe_candidates(const LaunchEnv& env)
         }
     };
 
+    add(env.custom_exe_path);
     add(extract_exe_from_shell_command(env.registry_open_cmd));
     add(join_win_path(env.local_app_data, L"KittyTune\\KittyTune.exe"));
     add(join_win_path(env.local_app_data, L"Programs\\KittyTune\\KittyTune.exe"));
@@ -145,6 +158,43 @@ std::vector<std::wstring> kittytune_exe_candidates(const LaunchEnv& env)
     add(join_win_path(env.local_app_data, L"Programs\\KittyTune\\kittytune\\KittyTune.exe"));
 
     return out;
+}
+
+double compute_smtc_position_s(double base_pos_s, double start_s, double end_s, double elapsed_since_update_s,
+                               double playback_rate, bool is_playing)
+{
+    double pos_s = base_pos_s;
+    if (is_playing && elapsed_since_update_s > 0.0 && std::isfinite(elapsed_since_update_s)) {
+        const double rate = (playback_rate > 0.0 && std::isfinite(playback_rate)) ? playback_rate : 1.0;
+        pos_s += elapsed_since_update_s * rate;
+    }
+    double rel_s = std::max(0.0, pos_s - start_s);
+    const double len_s = std::max(0.0, end_s - start_s);
+    if (len_s > 0.0) {
+        rel_s = std::min(rel_s, len_s);
+    }
+    return rel_s;
+}
+
+std::string sanitize_gta_text(std::string s)
+{
+    for (char& ch : s) {
+        if (ch == '~') ch = '-';
+    }
+    return s;
+}
+
+bool should_retry_smtc_play(bool want_play, bool is_playing, unsigned long long now_ms,
+                            unsigned long long activate_ms, unsigned long long last_retry_ms)
+{
+    if (!want_play || is_playing || activate_ms == 0 || now_ms < activate_ms) {
+        return false;
+    }
+    // Retry briefly during the first 6 s after activation/source switch while streams (e.g. HLS/Widevine) buffer.
+    if (now_ms - activate_ms > 6000ull || now_ms - activate_ms < 1500ull) {
+        return false;
+    }
+    return last_retry_ms == 0 || (now_ms >= last_retry_ms && now_ms - last_retry_ms >= 1500ull);
 }
 
 } // namespace fm

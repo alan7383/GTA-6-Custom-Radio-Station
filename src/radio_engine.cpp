@@ -6,6 +6,7 @@
 // Streams use WinHTTP, so both http:// and https:// station URLs work.
 
 #include "radio_engine.hpp"
+#include "smtc_logic.hpp"
 #include "tags.hpp"
 #include "spotify.hpp"
 
@@ -606,7 +607,7 @@ void RadioEngine::set_shuffle(bool on)
 {
     shuffle_ = on;
     reshuffle_req_ = true;
-    if (is_spotify(station_.load())) spotify_set_shuffle(on);
+    if (is_smtc(station_.load())) spotify_set_shuffle(on);
 }
 
 void RadioEngine::next_track()
@@ -650,14 +651,25 @@ std::wstring RadioEngine::station_name(int i) const
     return (i >= 0 && i < (int)stations_.size()) ? stations_[i].name : L"";
 }
 
-void RadioEngine::publish_title(const std::string& text, const std::string& song, const std::string& artist)
+void RadioEngine::publish_title(const std::string& text, const std::string& song, const std::string& artist,
+                                const std::string& album, const std::string& source)
 {
+    const std::string clean_text = sanitize_gta_text(text);
+    const std::string clean_song = sanitize_gta_text(song);
+    const std::string clean_artist = sanitize_gta_text(artist);
+    const std::string clean_album = sanitize_gta_text(album);
+    const std::string clean_source = sanitize_gta_text(source);
     std::lock_guard<std::mutex> lk(title_mx_);
-    if (text == np_.text && song == np_.title && artist == np_.artist) return;
+    if (clean_text == np_.text && clean_song == np_.title && clean_artist == np_.artist &&
+        clean_album == np_.album && clean_source == np_.source) {
+        return;
+    }
     // Streams only send one line ("Artist - Title" usually): it becomes the title.
-    np_.text = text;
-    np_.title = song.empty() ? text : song;
-    np_.artist = artist;
+    np_.text = clean_text;
+    np_.title = clean_song.empty() ? clean_text : clean_song;
+    np_.artist = clean_artist;
+    np_.album = clean_album;
+    np_.source = clean_source;
     title_seq_++;
 }
 
@@ -712,6 +724,7 @@ void RadioEngine::worker()
 
     unsigned spot_song = 0;
     int prev_smtc_st = -1;
+    bool prev_kt_running = false;
     while (!quit_) {
         if (stations_.empty()) { Sleep(200); continue; }
 
@@ -719,6 +732,7 @@ void RadioEngine::worker()
         const int cur_st = station_.load();
         if (cur_st != prev_smtc_st) {
             spot_song = 0;
+            prev_kt_running = false;
             prev_smtc_st = cur_st;
         }
         const bool kt = is_kittytune(cur_st);
@@ -733,16 +747,25 @@ void RadioEngine::worker()
             const float v = volume_.load() / 100.0f;
             spotify_set_volume(v * v * gain_.load());
             const SpotifyState sp = spotify_state();
-            if (!sp.found && spot_song != ~0u) {
+            const std::string source_name = narrow(stations_[cur_st].name);
+            if (!sp.found && (spot_song != ~0u || (kt && prev_kt_running != sp.player_running))) {
                 spot_song = ~0u;
-                if (kt) publish_title("KittyTune", "KittyTune", "Open KittyTune to play");
-                else publish_title("Spotify", "Spotify", "Open Spotify to play");
+                prev_kt_running = sp.player_running;
+                if (kt) {
+                    publish_title(sp.player_running ? "KittyTune running" : "KittyTune",
+                                  sp.player_running ? "KittyTune running" : "KittyTune",
+                                  sp.player_running ? "Start a track in KittyTune" : "Open KittyTune to play",
+                                  {}, source_name);
+                } else {
+                    publish_title("Spotify", "Spotify", "Open Spotify to play", {}, source_name);
+                }
             }
             if (sp.found && sp.song_id != spot_song) {
                 spot_song = sp.song_id;
+                prev_kt_running = true;
                 const std::string text = sp.artist.empty() ? sp.title : sp.artist + " - " + sp.title;
-                log_("custom-radio: [%s] %s", narrow(stations_[cur_st].name).c_str(), text.c_str());
-                publish_title(text, sp.title, sp.artist);
+                log_("custom-radio: [%s] %s", source_name.c_str(), sanitize_gta_text(text).c_str());
+                publish_title(text, sp.title, sp.artist, sp.album, source_name);
             }
             np_rate_ = 1000;
             np_len_ = (unsigned long long)(sp.len_s * 1000);
@@ -840,9 +863,10 @@ void RadioEngine::worker()
             fail_streak = 0;
             played = 0;
             cur_rate_ = src->rate;
-            log_("custom-radio: [%s] %s", narrow(s.name).c_str(), src->title.c_str());
+            const std::string source_name = narrow(s.name);
+            log_("custom-radio: [%s] %s", source_name.c_str(), src->title.c_str());
             src->title_changed = false;
-            publish_title(src->title, src->song, src->artist);
+            publish_title(src->title, src->song, src->artist, {}, source_name);
             if (!out.matches(src->channels, src->rate) && !out.open(src->channels, src->rate)) {
                 log_("custom-radio: could not open audio output (%u Hz, %u ch)", src->rate, src->channels);
                 src.reset();
@@ -884,8 +908,9 @@ void RadioEngine::worker()
         }
         if (src->title_changed) {
             src->title_changed = false;
-            log_("custom-radio: [%s] %s", narrow(stations_[src_station].name).c_str(), src->title.c_str());
-            publish_title(src->title, src->song, src->artist);
+            const std::string source_name = narrow(stations_[src_station].name);
+            log_("custom-radio: [%s] %s", source_name.c_str(), src->title.c_str());
+            publish_title(src->title, src->song, src->artist, {}, source_name);
         }
         if (got > 0) { out.submit(got, volume_.load(), gain_.load()); played += got; np_pos_ = played; }
         if (got < frames && station_gen_.load() == src_gen) {

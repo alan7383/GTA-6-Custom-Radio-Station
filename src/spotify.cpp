@@ -10,6 +10,7 @@
 #include <mmdeviceapi.h>
 #include <psapi.h>
 #include <shellapi.h>
+#include <tlhelp32.h>
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -56,6 +57,92 @@ std::string narrow(const std::wstring& w)
     std::string s(n, '\0');
     WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), s.data(), n, nullptr, nullptr);
     return s;
+}
+
+std::wstring widen(const std::string& s)
+{
+    if (s.empty()) return {};
+    const int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), nullptr, 0);
+    std::wstring w(n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), w.data(), n);
+    return w;
+}
+
+std::wstring process_exe_name(DWORD pid)
+{
+    if (!pid) return {};
+    wchar_t path[MAX_PATH] = {};
+    if (HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+        DWORD n = MAX_PATH;
+        if (!QueryFullProcessImageNameW(h, 0, path, &n)) path[0] = L'\0';
+        CloseHandle(h);
+    }
+    std::wstring exe = smtc_lower(path);
+    const size_t slash = exe.find_last_of(L'\\');
+    if (slash != std::wstring::npos) exe = exe.substr(slash + 1);
+    return exe;
+}
+
+bool is_kittytune_host_exe(const std::wstring& exe)
+{
+    return is_kittytune_process_name(exe) || exe == L"java.exe" || exe == L"javaw.exe";
+}
+
+// KittyTune's WinRtSmtc creates a hidden STATIC window titled "KittyTune" in the audio-owning process.
+DWORD find_kittytune_smtc_pid()
+{
+    HWND w = nullptr;
+    while ((w = FindWindowExW(nullptr, w, L"STATIC", L"KittyTune")) != nullptr) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        if (pid && is_kittytune_host_exe(process_exe_name(pid))) {
+            return pid;
+        }
+    }
+    return 0;
+}
+
+bool is_kittytune_running()
+{
+    if (find_kittytune_smtc_pid() != 0) return true;
+    HWND main_w = nullptr;
+    while ((main_w = FindWindowExW(nullptr, main_w, nullptr, L"KittyTune")) != nullptr) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(main_w, &pid);
+        if (pid && is_kittytune_host_exe(process_exe_name(pid))) {
+            return true;
+        }
+    }
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) return false;
+    PROCESSENTRY32W pe{};
+    pe.dwSize = sizeof(pe);
+    bool found = false;
+    if (Process32FirstW(snap, &pe)) {
+        do {
+            if (is_kittytune_process_name(pe.szExeFile)) {
+                found = true;
+                break;
+            }
+        } while (Process32NextW(snap, &pe));
+    }
+    CloseHandle(snap);
+    return found;
+}
+
+bool minimize_kittytune_if_stole_focus(DWORD game_pid, DWORD kt_pid)
+{
+    HWND fg = GetForegroundWindow();
+    if (!fg) return false;
+    DWORD fg_pid = 0;
+    GetWindowThreadProcessId(fg, &fg_pid);
+    if (!fg_pid || fg_pid == game_pid || fg_pid == GetCurrentProcessId()) return false;
+    const bool matches_pid = kt_pid != 0 && fg_pid == kt_pid;
+    const bool matches_exe = is_kittytune_process_name(process_exe_name(fg_pid));
+    if (!matches_pid && !matches_exe) return false;
+    ShowWindowAsync(fg, SW_MINIMIZE);
+    L("kittytune: minimized KittyTune window to keep game focus");
+    return true;
 }
 
 bool is_regular_file(const std::wstring& path)
@@ -111,20 +198,11 @@ std::wstring read_kittytune_protocol_command()
     return buf;
 }
 
-void launch_kittytune()
+bool launch_kittytune()
 {
     LaunchEnv env;
+    env.custom_exe_path = widen(g_cfg.kittytune_path);
     env.registry_open_cmd = read_kittytune_protocol_command();
-    const std::wstring proto_exe = extract_exe_from_shell_command(env.registry_open_cmd);
-    if (!proto_exe.empty() && is_regular_file(proto_exe)) {
-        const INT_PTR rc = reinterpret_cast<INT_PTR>(
-            ShellExecuteW(nullptr, L"open", L"kittytune://", nullptr, nullptr, SW_SHOWMINNOACTIVE));
-        if (rc > 32) {
-            L("kittytune: starting KittyTune via kittytune://");
-            return;
-        }
-    }
-
     env.local_app_data = read_env_var(L"LOCALAPPDATA");
     env.program_files = read_env_var(L"ProgramFiles");
     for (const std::wstring& path : kittytune_exe_candidates(env)) {
@@ -133,17 +211,28 @@ void launch_kittytune()
             ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWMINNOACTIVE));
         if (rc > 32) {
             L("kittytune: starting %s", narrow(path).c_str());
-            return;
+            return true;
         }
     }
 
-    L("kittytune: KittyTune not found (checked kittytune:// and standard install paths)");
+    const std::wstring proto_exe = extract_exe_from_shell_command(env.registry_open_cmd);
+    if (!proto_exe.empty() && is_regular_file(proto_exe)) {
+        const INT_PTR rc = reinterpret_cast<INT_PTR>(
+            ShellExecuteW(nullptr, L"open", L"kittytune://", nullptr, nullptr, SW_SHOWMINNOACTIVE));
+        if (rc > 32) {
+            L("kittytune: starting KittyTune via kittytune://");
+            return true;
+        }
+    }
+
+    L("kittytune: KittyTune not found (checked kittytune_path, kittytune://, and standard install paths)");
+    return false;
 }
 
 // Sets (or, with restore, puts back) the volume of the player's audio sessions.
-void set_mixer_volume(const std::vector<std::wstring>& names, float v)
+void set_mixer_volume(const std::vector<std::wstring>& names, DWORD target_pid, float v)
 {
-    if (names.empty()) return;
+    if (target_pid == 0 && names.empty()) return;
     IMMDeviceEnumerator* en = nullptr;
     if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
                                 reinterpret_cast<void**>(&en))))
@@ -163,16 +252,14 @@ void set_mixer_volume(const std::vector<std::wstring>& names, float v)
                     if (SUCCEEDED(ctl->QueryInterface(__uuidof(IAudioSessionControl2), reinterpret_cast<void**>(&ctl2)))) {
                         DWORD pid = 0;
                         ctl2->GetProcessId(&pid);
-                        wchar_t path[MAX_PATH] = {};
-                        if (HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
-                            DWORD n = MAX_PATH;
-                            QueryFullProcessImageNameW(h, 0, path, &n);
-                            CloseHandle(h);
+                        bool match = false;
+                        if (target_pid != 0) {
+                            match = (pid == target_pid);
+                        } else {
+                            const std::wstring exe = process_exe_name(pid);
+                            match = !exe.empty() && std::find(names.begin(), names.end(), exe) != names.end();
                         }
-                        std::wstring exe = smtc_lower(path);
-                        const size_t slash = exe.find_last_of(L'\\');
-                        if (slash != std::wstring::npos) exe = exe.substr(slash + 1);
-                        if (!exe.empty() && std::find(names.begin(), names.end(), exe) != names.end()) {
+                        if (match) {
                             ISimpleAudioVolume* vol = nullptr;
                             if (SUCCEEDED(ctl->QueryInterface(__uuidof(ISimpleAudioVolume), reinterpret_cast<void**>(&vol)))) {
                                 vol->SetMasterVolume(std::clamp(v, 0.0f, 1.0f), nullptr);
@@ -212,16 +299,16 @@ GlobalSystemMediaTransportControlsSession pick(GlobalSystemMediaTransportControl
 
 bool start_helper();
 
-void run()
+void run(DWORD game_pid)
 {
     GlobalSystemMediaTransportControlsSessionManager mgr{nullptr};
     try {
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
         mgr = GlobalSystemMediaTransportControlsSessionManager::RequestAsync().get();
     } catch (winrt::hresult_error const& e) {
-        L("spotify: Windows media controls unavailable in this process (0x%08X)", (unsigned)e.code().value);
+        L("smtc: Windows media controls unavailable in this process (0x%08X)", (unsigned)e.code().value);
     } catch (...) {
-        L("spotify: Windows media controls unavailable in this process");
+        L("smtc: Windows media controls unavailable in this process");
     }
     if (!mgr && g_in_helper) {
         // Error 0x80070422 = a Windows service this needs is disabled: list the disabled services.
@@ -244,12 +331,12 @@ void run()
                     auto* qc = reinterpret_cast<QUERY_SERVICE_CONFIGW*>(cb.data());
                     if (QueryServiceConfigW(sv, qc, (DWORD)cb.size(), &n2) && qc->dwStartType == SERVICE_DISABLED) {
                         std::string n = narrow(e[i].lpServiceName);
-                        if (off.size() + n.size() > 150) { L("spotify: disabled services: %s", off.c_str()); off.clear(); }
+                        if (off.size() + n.size() > 150) { L("smtc: disabled services: %s", off.c_str()); off.clear(); }
                         off += (off.empty() ? "" : ", ") + n;
                     }
                     CloseServiceHandle(sv);
                 }
-                if (!off.empty()) L("spotify: disabled services: %s", off.c_str());
+                if (!off.empty()) L("smtc: disabled services: %s", off.c_str());
             }
             CloseServiceHandle(scm);
         }
@@ -257,12 +344,16 @@ void run()
     if (!mgr) {
         // The game runner blocks them here: run the controller in a small helper process instead.
         if (!g_in_helper && start_helper()) return;
-        L("spotify: Windows media controls aren't available, so Spotify/KittyTune can't be controlled");
+        L("smtc: Windows media controls aren't available, so Spotify/KittyTune can't be controlled");
         return;
     }
     std::wstring last_key, last_aumid, prev_aumid;
+    DWORD prev_pid = 0;
     unsigned song_id = 0;
     bool launched_spotify = false, launched_kittytune = false, logged_none = false;
+    bool auto_launch_focus_handled = false;
+    ULONGLONG auto_launch_ms = 0, first_smtc_after_launch_ms = 0;
+    ULONGLONG play_activate_ms = 0, last_play_retry_ms = 0;
     float applied_vol = -1.f;
     int last_play = -1;
     ULONGLONG next_poll = 0;
@@ -277,14 +368,28 @@ void run()
         if (cur_target != prev_target) {
             if (prev_session) {
                 try { prev_session.TryPauseAsync().get(); } catch (...) {}
-                if (!prev_aumid.empty()) set_mixer_volume(mixer_names(prev_aumid), 1.0f);
+                if (prev_pid != 0 || !prev_aumid.empty()) {
+                    set_mixer_volume(mixer_names(prev_aumid), prev_pid, 1.0f);
+                }
+            }
+            if (prev_target == SmtcTarget::KittyTune && cur_target != SmtcTarget::KittyTune) {
+                launched_kittytune = false;
+                auto_launch_ms = 0;
+                first_smtc_after_launch_ms = 0;
+                auto_launch_focus_handled = false;
+            }
+            if (prev_target == SmtcTarget::Spotify && cur_target != SmtcTarget::Spotify) {
+                launched_spotify = false;
             }
             prev_session = nullptr;
             prev_aumid.clear();
+            prev_pid = 0;
             last_aumid.clear();
             last_key.clear();
             applied_vol = -1.f;
             last_play = -1;
+            play_activate_ms = 0;
+            last_play_retry_ms = 0;
             logged_none = false;
             next_poll = 0;
             {
@@ -304,25 +409,36 @@ void run()
 
         if (!s) {
             if (prev_session) {
-                if (!prev_aumid.empty()) set_mixer_volume(mixer_names(prev_aumid), 1.0f);
+                if (prev_pid != 0 || !prev_aumid.empty()) {
+                    set_mixer_volume(mixer_names(prev_aumid), prev_pid, 1.0f);
+                }
                 prev_session = nullptr;
                 prev_aumid.clear();
+                prev_pid = 0;
                 last_aumid.clear();
                 applied_vol = -1.f;
                 last_play = -1;
+                play_activate_ms = 0;
+                last_play_retry_ms = 0;
             }
+            const bool kt_running = cur_target == SmtcTarget::KittyTune && is_kittytune_running();
             if (!logged_none) {
                 logged_none = true;
                 if (cur_target == SmtcTarget::KittyTune) {
-                    L("kittytune: KittyTune is not running or has no active media session");
+                    L(kt_running ? "kittytune: KittyTune is running, waiting for an active track"
+                                 : "kittytune: KittyTune is not running or has no active media session");
                 } else {
                     L("spotify: no Spotify player is open (start the Spotify app, or play something in the web player)");
                 }
             }
             if (cur_target == SmtcTarget::KittyTune) {
-                if (g_cfg.kittytune_launch && !launched_kittytune) {
+                if (g_cfg.kittytune_launch && !launched_kittytune && !kt_running) {
                     launched_kittytune = true;
-                    launch_kittytune();
+                    if (launch_kittytune()) {
+                        auto_launch_ms = GetTickCount64();
+                        first_smtc_after_launch_ms = 0;
+                        auto_launch_focus_handled = false;
+                    }
                 }
             } else if (cur_target == SmtcTarget::Spotify) {
                 if (g_cfg.launch && !launched_spotify && g_cfg.player != "browser") {
@@ -333,27 +449,46 @@ void run()
             }
             std::lock_guard<std::mutex> lk(g_mu);
             g_state = SpotifyState{};
+            g_state.player_running = kt_running;
             g_state.state_target = cur_target;
             g_cmds.clear();
             continue;
         }
         logged_none = false;
         const std::wstring aumid{s.SourceAppUserModelId()};
-        if (aumid != last_aumid) {
-            if (prev_session && !prev_aumid.empty() && prev_aumid != aumid) {
+        const DWORD target_pid = (cur_target == SmtcTarget::KittyTune) ? find_kittytune_smtc_pid() : 0;
+        if (cur_target == SmtcTarget::KittyTune && g_cfg.kittytune_keep_focus && !auto_launch_focus_handled &&
+            auto_launch_ms != 0) {
+            const ULONGLONG now = GetTickCount64();
+            if (!first_smtc_after_launch_ms) first_smtc_after_launch_ms = now;
+            if (now - auto_launch_ms <= 15000ull && now - first_smtc_after_launch_ms <= 2000ull) {
+                if (minimize_kittytune_if_stole_focus(game_pid, target_pid)) {
+                    auto_launch_focus_handled = true;
+                }
+            } else {
+                auto_launch_focus_handled = true;
+            }
+        }
+        if (aumid != last_aumid || target_pid != prev_pid) {
+            if (prev_session && (prev_pid != 0 || !prev_aumid.empty()) && prev_aumid != aumid) {
                 try { prev_session.TryPauseAsync().get(); } catch (...) {}
-                set_mixer_volume(mixer_names(prev_aumid), 1.0f);
+                set_mixer_volume(mixer_names(prev_aumid), prev_pid, 1.0f);
             }
             last_aumid = aumid;
             L("%s: using the player '%s'",
               cur_target == SmtcTarget::KittyTune ? "kittytune" : "spotify",
               narrow(aumid).c_str());
             applied_vol = -1.f;
-            last_play = -1;
+            if (aumid != prev_aumid) {
+                last_play = -1;
+                play_activate_ms = 0;
+                last_play_retry_ms = 0;
+            }
             next_poll = 0;
         }
         prev_session = s;
         prev_aumid = aumid;
+        prev_pid = target_pid;
         const auto names = mixer_names(aumid);
 
         try {
@@ -368,25 +503,47 @@ void run()
             const int want = g_want_play ? 1 : 0;
             if (want != last_play) {
                 last_play = want;
-                if (want) s.TryPlayAsync().get(); else s.TryPauseAsync().get();
+                if (want) {
+                    play_activate_ms = GetTickCount64();
+                    last_play_retry_ms = 0;
+                    s.TryPlayAsync().get();
+                } else {
+                    play_activate_ms = 0;
+                    last_play_retry_ms = 0;
+                    s.TryPauseAsync().get();
+                }
             }
-            // Scrubbing.
+            // Scrubbing (respects playback rate so speed effects stay in sync).
             if (const int ms = g_seek_ms.exchange(0)) {
                 const auto tl = s.GetTimelineProperties();
                 const auto pb = s.GetPlaybackInfo();
                 if (tl) {
-                    auto pos = tl.Position();
-                    if (pb && pb.PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing &&
-                        tl.LastUpdatedTime().time_since_epoch().count() > 0) {
-                        pos += winrt::clock::now() - tl.LastUpdatedTime();
+                    const bool pb_playing = pb && pb.PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+                    double rate = 1.0;
+                    if (pb) {
+                        if (auto pr = pb.PlaybackRate()) rate = pr.Value();
                     }
-                    auto target = pos + std::chrono::milliseconds(ms);
-                    if (target < tl.StartTime()) target = tl.StartTime();
-                    if (tl.EndTime() > tl.StartTime() && target >= tl.EndTime()) {
+                    double elapsed_s = 0.0;
+                    if (pb_playing && tl.LastUpdatedTime().time_since_epoch().count() > 0) {
+                        const auto now_tp = winrt::clock::now();
+                        if (now_tp > tl.LastUpdatedTime()) {
+                            elapsed_s = std::chrono::duration<double>(now_tp - tl.LastUpdatedTime()).count();
+                        }
+                    }
+                    const double start_s = std::chrono::duration<double>(tl.StartTime()).count();
+                    const double end_s = std::chrono::duration<double>(tl.EndTime()).count();
+                    const double base_s = std::chrono::duration<double>(tl.Position()).count();
+                    const double cur_rel_s = compute_smtc_position_s(base_s, start_s, end_s, elapsed_s, rate, pb_playing);
+                    const double target_abs_s = start_s + cur_rel_s + (ms / 1000.0);
+                    if (end_s > start_s && target_abs_s >= end_s) {
                         s.TrySkipNextAsync().get();
-                    } else if (!s.TryChangePlaybackPositionAsync(target.count()).get()) {
-                        L("%s: this player doesn't allow scrubbing",
-                          cur_target == SmtcTarget::KittyTune ? "kittytune" : "spotify");
+                    } else {
+                        const double clamped_s = std::max(start_s, target_abs_s);
+                        const int64_t ticks = static_cast<int64_t>(std::llround(clamped_s * 10000000.0));
+                        if (!s.TryChangePlaybackPositionAsync(ticks).get()) {
+                            L("%s: this player doesn't allow scrubbing",
+                              cur_target == SmtcTarget::KittyTune ? "kittytune" : "spotify");
+                        }
                     }
                 }
             }
@@ -394,32 +551,52 @@ void run()
             const float v = g_volume.load();
             if (std::fabs(v - applied_vol) > 0.004f) {
                 applied_vol = v;
-                set_mixer_volume(names, v);
+                set_mixer_volume(names, target_pid, v);
             }
 
             // Song info and progress for the wheel (a few times a second).
             if (GetTickCount64() >= next_poll) {
-                next_poll = GetTickCount64() + 200;
+                const ULONGLONG now_ms = GetTickCount64();
+                next_poll = now_ms + 200;
                 const auto props = s.TryGetMediaPropertiesAsync().get();
                 const auto tl = s.GetTimelineProperties();
                 const auto pb = s.GetPlaybackInfo();
                 const bool playing = pb && pb.PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
-                auto pos = tl ? tl.Position() : winrt::Windows::Foundation::TimeSpan{};
+                if (should_retry_smtc_play(want == 1, playing, now_ms, play_activate_ms, last_play_retry_ms)) {
+                    last_play_retry_ms = now_ms;
+                    s.TryPlayAsync().get();
+                }
+                double rate = 1.0;
+                if (pb) {
+                    if (auto pr = pb.PlaybackRate()) rate = pr.Value();
+                }
+                double elapsed_s = 0.0;
                 if (tl && playing && tl.LastUpdatedTime().time_since_epoch().count() > 0) {
-                    pos += winrt::clock::now() - tl.LastUpdatedTime();
+                    const auto now_tp = winrt::clock::now();
+                    if (now_tp > tl.LastUpdatedTime()) {
+                        elapsed_s = std::chrono::duration<double>(now_tp - tl.LastUpdatedTime()).count();
+                    }
                 }
                 const std::wstring title = props ? std::wstring{props.Title()} : std::wstring{};
                 const std::wstring artist = props ? std::wstring{props.Artist()} : std::wstring{};
-                if (title + L"\n" + artist != last_key) { last_key = title + L"\n" + artist; ++song_id; }
-                const double len_s = tl ? std::max(0.0, std::chrono::duration<double>(tl.EndTime() - tl.StartTime()).count()) : 0.0;
-                double pos_s = tl ? std::max(0.0, std::chrono::duration<double>(pos - tl.StartTime()).count()) : 0.0;
-                if (len_s > 0.0) pos_s = std::min(pos_s, len_s);
+                const std::wstring album = props ? std::wstring{props.AlbumTitle()} : std::wstring{};
+                if (title + L"\n" + artist + L"\n" + album != last_key) {
+                    last_key = title + L"\n" + artist + L"\n" + album;
+                    ++song_id;
+                }
+                const double start_s = tl ? std::chrono::duration<double>(tl.StartTime()).count() : 0.0;
+                const double end_s = tl ? std::chrono::duration<double>(tl.EndTime()).count() : 0.0;
+                const double base_s = tl ? std::chrono::duration<double>(tl.Position()).count() : 0.0;
+                const double len_s = std::max(0.0, end_s - start_s);
+                const double pos_s = compute_smtc_position_s(base_s, start_s, end_s, elapsed_s, rate, playing);
                 std::lock_guard<std::mutex> lk(g_mu);
                 g_state.found = true;
+                g_state.player_running = true;
                 g_state.playing = playing;
                 g_state.state_target = cur_target;
                 g_state.title = narrow(title);
                 g_state.artist = narrow(artist);
+                g_state.album = narrow(album);
                 g_state.len_s = len_s;
                 g_state.pos_s = pos_s;
                 g_state.song_id = song_id;
@@ -430,7 +607,9 @@ void run()
     }
     if (prev_session) {
         try { prev_session.TryPauseAsync().get(); } catch (...) {}
-        if (!prev_aumid.empty()) set_mixer_volume(mixer_names(prev_aumid), 1.0f);
+        if (prev_pid != 0 || !prev_aumid.empty()) {
+            set_mixer_volume(mixer_names(prev_aumid), prev_pid, 1.0f);
+        }
     }
 }
 
@@ -449,11 +628,13 @@ struct Shared {
     volatile LONG cmd_w, cmd_r;
     LONG cmds[16];
     volatile LONG state_seq;          // odd while the helper writes the state
-    LONG found, playing;
+    LONG found, player_running, playing;
     volatile LONG state_target;
     unsigned song_id;
     double pos_s, len_s;
-    char title[256], artist[256];
+    char title[256], artist[256], album[256];
+    LONG kittytune_keep_focus;
+    wchar_t kittytune_path[520];
     volatile LONG log_w;
     char log[16][200];
     volatile ULONGLONG helper_ms;     // helper heartbeat
@@ -482,6 +663,10 @@ bool map_shared(DWORD pid, bool create)
         shm->volume = g_volume.load();
         shm->want_play = g_want_play.load() ? 1 : 0;
         shm->active = g_active.load() ? 1 : 0;
+        shm->kittytune_keep_focus = g_cfg.kittytune_keep_focus ? 1 : 0;
+        const std::wstring wpath = widen(g_cfg.kittytune_path);
+        wcsncpy(shm->kittytune_path, wpath.c_str(), 519);
+        shm->kittytune_path[519] = L'\0';
         MemoryBarrier();
     }
     g_shm = shm;
@@ -511,7 +696,7 @@ bool start_helper()
     STARTUPINFOW si{sizeof si};
     PROCESS_INFORMATION pi{};
     if (!CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
-        L("spotify: could not start the helper (%lu)", GetLastError());
+        L("smtc: could not start the helper (%lu)", GetLastError());
         Shared* shm = g_shm;
         g_shm = nullptr;
         if (shm) UnmapViewOfFile(shm);
@@ -520,7 +705,7 @@ bool start_helper()
     }
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
-    L("spotify: controlling SMTC players through a helper process");
+    L("smtc: controlling SMTC players through a helper process");
     // Pump: pass the helper's log lines on to radio.log.
     g_pump = std::thread([] {
         while (!g_quit) {
@@ -558,7 +743,7 @@ void spotify_start(LogFn log, const SpotifyConfig& cfg)
     g_log = log;
     g_cfg = cfg;
     g_quit = false;
-    g_thread = std::thread(run);
+    g_thread = std::thread([] { run(GetCurrentProcessId()); });
 }
 
 void spotify_stop()
@@ -636,6 +821,7 @@ SpotifyState spotify_state()
             if (a & 1) { Sleep(0); continue; }
             std::atomic_thread_fence(std::memory_order_acquire);
             st.found = g_shm->found != 0;
+            st.player_running = g_shm->player_running != 0;
             st.playing = g_shm->playing != 0;
             st.state_target = static_cast<SmtcTarget>(g_shm->state_target);
             st.song_id = g_shm->song_id;
@@ -643,6 +829,7 @@ SpotifyState spotify_state()
             st.len_s = g_shm->len_s;
             st.title.assign(g_shm->title, strnlen(g_shm->title, 255));
             st.artist.assign(g_shm->artist, strnlen(g_shm->artist, 255));
+            st.album.assign(g_shm->album, strnlen(g_shm->album, 255));
             std::atomic_thread_fence(std::memory_order_acquire);
             if (g_shm->state_seq == a) { ok = true; break; }
         }
@@ -681,8 +868,11 @@ extern "C" __declspec(dllexport) void CALLBACK SpotifyHelperW(HWND, HINSTANCE, L
     g_cfg.player = narrow(player);
     g_cfg.launch = launch != 0;
     g_cfg.kittytune_launch = kt_launch != 0;
+    g_cfg.kittytune_keep_focus = g_shm->kittytune_keep_focus != 0;
+    g_shm->kittytune_path[519] = L'\0';
+    g_cfg.kittytune_path = narrow(g_shm->kittytune_path);
     g_quit = false;
-    std::thread worker(run);
+    std::thread worker([pid] { run(pid); });
     LONG cmd_r = 0;
     while (WaitForSingleObject(game, 30) == WAIT_TIMEOUT) {
         g_shm->helper_ms = GetTickCount64();
@@ -709,6 +899,7 @@ extern "C" __declspec(dllexport) void CALLBACK SpotifyHelperW(HWND, HINSTANCE, L
         }
         InterlockedIncrement(&g_shm->state_seq);
         g_shm->found = st.found ? 1 : 0;
+        g_shm->player_running = st.player_running ? 1 : 0;
         g_shm->playing = st.playing ? 1 : 0;
         g_shm->state_target = static_cast<LONG>(st.state_target);
         g_shm->song_id = st.song_id;
@@ -718,6 +909,8 @@ extern "C" __declspec(dllexport) void CALLBACK SpotifyHelperW(HWND, HINSTANCE, L
         g_shm->title[255] = 0;
         strncpy(g_shm->artist, st.artist.c_str(), 255);
         g_shm->artist[255] = 0;
+        strncpy(g_shm->album, st.album.c_str(), 255);
+        g_shm->album[255] = 0;
         InterlockedIncrement(&g_shm->state_seq);
     }
     g_target.store(static_cast<int>(SmtcTarget::None));

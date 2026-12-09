@@ -1,5 +1,6 @@
 #include "smtc_logic.hpp"
 
+#include <cmath>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -31,6 +32,11 @@ void test_aumid_matchers()
     CHECK(!fm::is_kittytune_aumid(L"KittyTune"));
     CHECK(!fm::is_kittytune_aumid(L"Spotify.exe"));
     CHECK(!fm::is_kittytune_aumid(L""));
+
+    CHECK(fm::is_kittytune_process_name(L"KittyTune.exe"));
+    CHECK(fm::is_kittytune_process_name(L"C:\\Apps\\KittyTune\\kittytune.exe"));
+    CHECK(!fm::is_kittytune_process_name(L"java.exe"));
+    CHECK(!fm::is_kittytune_process_name(L"Spotify.exe"));
 
     CHECK(fm::is_spotify_aumid(L"Spotify.exe"));
     CHECK(fm::is_spotify_aumid(L"SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"));
@@ -145,6 +151,12 @@ void test_kittytune_exe_candidates()
     };
     CHECK(got == expected);
 
+    fm::LaunchEnv custom_env = env;
+    custom_env.custom_exe_path = L"E:\\Portable\\KittyTune\\KittyTune.exe";
+    const std::vector<std::wstring> got_custom = fm::kittytune_exe_candidates(custom_env);
+    CHECK(!got_custom.empty() && got_custom.front() == L"E:\\Portable\\KittyTune\\KittyTune.exe");
+    CHECK(got_custom.size() == 6);
+
     // Ensure no double backslashes anywhere
     for (const auto& p : got) {
         CHECK(p.find(L"\\\\") == std::wstring::npos);
@@ -175,6 +187,34 @@ void test_kittytune_exe_candidates()
           std::vector<std::wstring>{L"C:\\Program Files\\KittyTune\\KittyTune.exe"});
 }
 
+void test_position_sanitize_and_retry()
+{
+    auto approx = [](double a, double b) { return std::fabs(a - b) < 1e-6; };
+
+    // Paused: does not extrapolate
+    CHECK(approx(fm::compute_smtc_position_s(10.0, 0.0, 120.0, 4.0, 1.5, false), 10.0));
+    // Playing at 1.0x
+    CHECK(approx(fm::compute_smtc_position_s(10.0, 0.0, 120.0, 2.5, 1.0, true), 12.5));
+    // Playing with KittyTune speed effect (1.25x Nightcore)
+    CHECK(approx(fm::compute_smtc_position_s(10.0, 0.0, 120.0, 2.0, 1.25, true), 12.5));
+    // Non-zero StartTime and EndTime clamp
+    CHECK(approx(fm::compute_smtc_position_s(15.0, 5.0, 25.0, 10.0, 1.0, true), 20.0));
+    CHECK(approx(fm::compute_smtc_position_s(24.0, 5.0, 25.0, 5.0, 1.0, true), 20.0));
+
+    // GTA text sanitization for SoundCloud/SMTC titles containing ~
+    CHECK(fm::sanitize_gta_text("Track ~n~ Remix ~r~") == "Track -n- Remix -r-");
+    CHECK(fm::sanitize_gta_text("Clean Title") == "Clean Title");
+
+    // Soft play retry during initial HLS/Widevine buffering
+    CHECK(!fm::should_retry_smtc_play(true, false, 1000, 500, 0));     // too early (<1.5s)
+    CHECK(fm::should_retry_smtc_play(true, false, 2000, 500, 0));      // 1.5s elapsed -> retry
+    CHECK(!fm::should_retry_smtc_play(true, false, 2500, 500, 2000));  // cooldown (<1.5s since last)
+    CHECK(fm::should_retry_smtc_play(true, false, 3600, 500, 2000));   // cooldown met
+    CHECK(!fm::should_retry_smtc_play(true, false, 7000, 500, 3600));  // past 6s window
+    CHECK(!fm::should_retry_smtc_play(true, true, 2000, 500, 0));      // already playing
+    CHECK(!fm::should_retry_smtc_play(false, false, 2000, 500, 0));    // want_play=false
+}
+
 } // namespace
 
 int main()
@@ -184,6 +224,7 @@ int main()
     test_pick_smtc_session_index();
     test_extract_exe_from_shell_command();
     test_kittytune_exe_candidates();
+    test_position_sanitize_and_retry();
 
     if (g_failures != 0) {
         std::cerr << g_failures << " check(s) failed in test_smtc_logic\n";

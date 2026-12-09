@@ -1,11 +1,11 @@
 <p align="center">
-  <a href="https://github.com/alan7383/GTA-6-Custom-Radio-Station/releases/latest" title="Download GTA6 Custom Radio v1.3.0">
+  <a href="https://github.com/alan7383/GTA-6-Custom-Radio-Station/releases/latest" title="Download GTA6 Custom Radio v1.3.1">
     <img src="docs/banner.png" alt="GTA6 Custom Radio × KittyTune Desktop" width="100%" />
   </a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/alan7383/GTA-6-Custom-Radio-Station/releases/latest"><img src="https://img.shields.io/badge/Release-v1.3.0-FF8C00?style=for-the-badge&logo=github" alt="Release v1.3.0" /></a>
+  <a href="https://github.com/alan7383/GTA-6-Custom-Radio-Station/releases/latest"><img src="https://img.shields.io/badge/Release-v1.3.1-FF8C00?style=for-the-badge&logo=github" alt="Release v1.3.1" /></a>
   <img src="https://img.shields.io/badge/GTA%20VI%20PC-1.0.2.1%20(VISE)-1E293B?style=for-the-badge" alt="GTA VI PC 1.0.2.1 VISE" />
   <a href="https://github.com/alan7383/KittyTuneDesktop"><img src="https://img.shields.io/badge/KittyTune%20Desktop-Integrated-6EA8FF?style=for-the-badge" alt="KittyTune Desktop Integrated" /></a>
   <a href="https://github.com/alan7383/GTA-6-Custom-Radio-Station/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/alan7383/GTA-6-Custom-Radio-Station/build.yml?style=for-the-badge&label=CI%20Build" alt="CI Build Status" /></a>
@@ -27,14 +27,14 @@
   <br/><sub><em>In-game Custom station on GTA VI's radio wheel with live song info and progress bar.</em></sub>
 </p>
 
-## ✨ What's New in v1.3.0 — KittyTune Desktop Integration
+## ✨ What's New in v1.3.x — KittyTune Desktop Integration
 
 This fork extends upstream **GTA6 Custom Radio** with full native integration for **[KittyTune Desktop](https://github.com/alan7383/KittyTuneDesktop)** — no extra plugins, no account re-login inside GTA, and zero modifications needed inside KittyTune itself:
 
 - **Dedicated `KittyTune` Source on Custom:** Switch between **Local Music**, **Spotify**, **KittyTune**, and your **YouTube** playlists right from the radio wheel (`X` on controller / `Page Down` on keyboard).
-- **Windows SMTC Live Sync (`KittyTune.KittyTune`):** Displays live song title & artist on the radio wheel, updates the orange HUD progress bar in real time, and relays **Play/Pause**, **Next**, **Previous**, and **Timeline Scrubbing** directly to KittyTune.
-- **WASAPI Per-App Volume & Distance Fade:** Adjusts KittyTune's Windows audio mixer volume smoothly with `Y` / `B` on the wheel (or `]` / `[` on keyboard) and fades audio naturally when you step out of the car — targeting both installed `KittyTune.exe` and `java.exe` / `javaw.exe` (for Gradle dev runs). Automatically pauses and restores 100% mixer volume when you switch stations.
-- **Smart Auto-Launch (`kittytune=1`, `kittytune_launch=1`):** When you pick the **KittyTune** source and KittyTune isn't open yet, the mod launches it automatically via the `kittytune://` URL protocol or standard Windows install folders.
+- **Windows SMTC Live Sync (`KittyTune.KittyTune`):** Displays live song title, artist, and album on the radio wheel (`{title}`, `{artist}`, `{album}`, `{source}`), updates the orange HUD progress bar in real time (even with KittyTune's speed/pitch DSP via `PlaybackRate`), and relays **Play/Pause**, **Next**, **Previous**, **Shuffle**, and **Timeline Scrubbing** directly to KittyTune.
+- **Surgical WASAPI Per-App Volume & Distance Fade:** Targets KittyTune's exact SMTC window PID first (falling back to `KittyTune.exe` / `java.exe` / `javaw.exe`) so `./gradlew run` never touches unrelated Java apps, adjusts volume smoothly with `Y` / `B` on the wheel (or `]` / `[` on keyboard), and fades naturally outside the car. Automatically pauses and restores 100% mixer volume when switching stations.
+- **Smart Auto-Launch & Focus Guard (`kittytune=1`, `kittytune_launch=1`, `kittytune_keep_focus=1`, `kittytune_path=`):** Checks if KittyTune is already running before launching, supports custom `kittytune_path=` for portable ZIP builds as well as `kittytune://` and standard folders, and automatically minimizes an auto-launched KittyTune window once a track is ready so GTA VI keeps focus.
 
 <p align="center">
   <img src="docs/kittytune-showcase.png" alt="How GTA6 Custom Radio Steers KittyTune Desktop" width="900" />
@@ -67,7 +67,7 @@ This fork extends upstream **GTA6 Custom Radio** with full native integration fo
 
 ### Updating & Uninstalling
 
-- **Updating:** Replace `plugins\gta6-custom-radio.asi` only. Keep your existing `radio.ini` — new settings from v1.3.0 (`kittytune=1`, `kittytune_launch=1`) are appended to your `radio.ini` automatically on first launch.
+- **Updating:** Replace `plugins\gta6-custom-radio.asi` only. Keep your existing `radio.ini` — new KittyTune settings (`kittytune=1`, `kittytune_launch=1`, `kittytune_path=`, `kittytune_keep_focus=1`) are appended to your `radio.ini` automatically on first launch.
 - **Coming from the earlier test build (`gta6-fm.asi`):** Delete `plugins\gta6-fm.asi`. On first start, `plugins\gta6-fm` is migrated to `plugins\gta6-custom-radio` automatically (the mod stays inactive while `gta6-fm.asi` is still present).
 - **Uninstalling:** Delete `plugins\gta6-custom-radio.asi` and the `plugins\gta6-custom-radio` folder. No game files or saves are modified; everything runs in memory.
 
@@ -113,9 +113,9 @@ This fork extends upstream **GTA6 Custom Radio** with full native integration fo
 
 Pick the **KittyTune** source on Custom (`X` on the radio wheel) and the mod steers **[KittyTune Desktop](https://github.com/alan7383/KittyTuneDesktop)** straight from GTA VI:
 
-- **Auto-launch (`kittytune_launch=1`):** If KittyTune isn't already running when you select the **KittyTune** source, the mod checks `HKCU\Software\Classes\kittytune` (`kittytune://` URL protocol) and standard install paths (`%LOCALAPPDATA%\KittyTune\KittyTune.exe`, `%LOCALAPPDATA%\Programs\KittyTune\KittyTune.exe`, `%ProgramFiles%\KittyTune\KittyTune.exe`) and launches it automatically.
-- **Live SMTC metadata & controls:** Matches Windows' SMTC session `KittyTune.KittyTune` to display Title, Artist, and track timeline on the radio wheel, and forwards Play/Pause, Next, Previous, and Seek commands.
-- **WASAPI volume & distance fade:** Adjusts the Windows volume mixer session for `KittyTune.exe` as well as `java.exe` / `javaw.exe` (useful if you run KittyTune via `./gradlew run`). Leaving the KittyTune source, switching stations, or turning off the radio pauses KittyTune and restores its volume to 100%.
+- **Auto-launch & focus protection (`kittytune_launch=1`, `kittytune_keep_focus=1`, `kittytune_path=`):** If KittyTune isn't already running when you select the **KittyTune** source, the mod checks `kittytune_path`, `HKCU\Software\Classes\kittytune` (`kittytune://`), and standard install paths (`%LOCALAPPDATA%\KittyTune\KittyTune.exe`, `%LOCALAPPDATA%\Programs\KittyTune\KittyTune.exe`, `%ProgramFiles%\KittyTune\KittyTune.exe`) and launches it automatically — minimizing it once ready so GTA VI keeps focus. If KittyTune is already open without a track loaded, it avoids re-launching and prompts `"Start a track in KittyTune"`.
+- **Live SMTC metadata & controls:** Matches Windows' SMTC session `KittyTune.KittyTune` to display Title, Artist, Album (`{album}`), and speed-aware timeline progress (`PlaybackRate`) on the radio wheel, and forwards Play/Pause, Next, Previous, Shuffle, and Seek commands (with gentle initial buffering retry).
+- **Surgical WASAPI volume & distance fade:** Matches KittyTune's SMTC window PID first (falling back to `KittyTune.exe` / `java.exe` / `javaw.exe`) so `./gradlew run` never alters unrelated Java apps. Leaving the KittyTune source, switching stations, or turning off the radio pauses KittyTune and restores its volume to 100%.
 
 ### 2. Local Music
 
@@ -159,7 +159,7 @@ Settings are loaded at game startup (**restart the game after editing**). Lines 
 | `silence_clone` | `1` | `1` = silence cloned game tracks on Custom so only your music plays. |
 | `song_lines` | `1` | `1` = display song title & artist on the wheel's song lines (requires `custom_text=1`). |
 | `show_song` | `1` | `1` = format station name using `wheel_text` while playing. |
-| `wheel_text` | `"{station}"` | Wheel label template (`{station}`, `{title}`, `{artist}`, `{song}`, `~n~`). |
+| `wheel_text` | `"{station}"` | Wheel label template (`{station}`, `{source}`, `{title}`, `{artist}`, `{album}`, `{song}`, `~n~`). |
 | `song_max_chars` | `40` | Max characters before truncating with `...` (`0` = unlimited). |
 | `custom_text` | `1` | `1` = custom station/song text hooks (`0` = safe fallback mode). |
 
@@ -184,7 +184,9 @@ Settings are loaded at game startup (**restart the game after editing**). Lines 
 | Setting | Default | What it does |
 | :--- | :--- | :--- |
 | `kittytune` | `1` | `1` = enable the **KittyTune** source on Custom. |
-| `kittytune_launch` | `1` | `1` = auto-launch KittyTune (`kittytune://` or standard paths) when selected and not running. |
+| `kittytune_launch` | `1` | `1` = auto-launch KittyTune when selected and not running. |
+| `kittytune_path` | *(empty)* | Optional full path to `KittyTune.exe` (useful for portable ZIP installs). |
+| `kittytune_keep_focus` | `1` | `1` = minimize auto-launched KittyTune once a track is ready so GTA keeps focus. |
 | `spotify` | `1` | `1` = enable the **Spotify** source on Custom. |
 | `spotify_player` | `auto` | `auto` (desktop app first, else browser), `app`, or `browser`. |
 | `spotify_launch` | `1` | `1` = auto-launch Spotify desktop app if no player is open. |
